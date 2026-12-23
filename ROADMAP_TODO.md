@@ -30,8 +30,8 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 
 ### Member navigation and layout
 
-- [ ] Add Home, Check in, Course, Profile, and About navigation.
-- [ ] Preserve responsive bottom navigation on mobile.
+- [x] Add Home, Check in, Course, Profile, and About navigation.
+- [x] Preserve responsive bottom navigation on mobile.
 - [ ] Confirm desktop layout behavior.
 - [ ] Match the mockup colors, spacing, cards, typography, and navigation.
 - [ ] Correct visible character-encoding issues.

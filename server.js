@@ -1,58 +1,19 @@
 'use strict';
-const http = require('http'), crypto = require('crypto'), fs = require('fs');
-const { DatabaseSync } = require('node:sqlite');
-
-const sha = s => crypto.createHash('sha256').update(s).digest('hex');
-const hashPw = pw => { const s = crypto.randomBytes(16); return s.toString('hex') + ':' + crypto.scryptSync(pw, s, 32).toString('hex'); };
-const checkPw = (pw, st) => { const [s, h] = st.split(':'); return crypto.timingSafeEqual(crypto.scryptSync(pw, Buffer.from(s, 'hex'), 32), Buffer.from(h, 'hex')); };
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-
-function openDb(file) {
-  const db = new DatabaseSync(file);
-  db.exec(`
-    create table if not exists groups(id integer primary key, name text unique);
-    create table if not exists users(id integer primary key, name text, email text unique, pw text, group_id integer, role text default 'member', status text default 'pending');
-    create table if not exists sessions(token text primary key, user_id integer, expires integer);
-    create table if not exists audit(id integer primary key, at text default current_timestamp, user_id integer, action text, detail text);
-    create table if not exists news(id integer primary key, group_id integer not null, kind text, title text, body text, place text, event_date text, event_time text, created_by integer, created_at text default current_timestamp, updated_at text);
-    create trigger if not exists audit_no_update before update on audit begin select raise(abort, 'audit log is append-only'); end;
-    create trigger if not exists audit_no_delete before delete on audit begin select raise(abort, 'audit log is append-only'); end;`);
-  return db;
-}
-
-// Dummy local accounts only. Never use these passwords anywhere real.
-function seed(db) {
-  if (db.prepare('select count(*) n from groups').get().n) return;
-  const g = db.prepare('insert into groups(name) values(?)');
-  const u = db.prepare("insert into users(name,email,pw,group_id,role,status) values(?,?,?,?,?,'approved')");
-  const pw = hashPw('Local-pass-123');
-  u.run('Main Admin', 'main@example.local', pw, null, 'main_admin');
-  for (const i of Array.from({ length: 15 }, (_, n) => n + 1)) {
-    const id = Number(g.run('Group ' + i).lastInsertRowid);
-    u.run('Admin ' + i, `admin${i}@example.local`, pw, id, 'group_admin');
-  }
-}
+const http = require('http'), fs = require('fs');
+const { esc, page, bar, tabs, post1 } = require('./views');
+const { openDb, seed } = require('./db');
+const { hashPw, checkPw, createAuth } = require('./auth');
 
 function createApp(db) {
-  const fails = new Map();
   const Q = (s, ...a) => db.prepare(s).get(...a);
   const A = (s, ...a) => db.prepare(s).all(...a);
   const R = (s, ...a) => db.prepare(s).run(...a);
+  const auth = createAuth(db, Q);
   const log = (uid, a, d) => R('insert into audit(user_id,action,detail) values(?,?,?)', uid ?? null, a, d ?? '');
-  const page = (t, b) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(t)}</title><link rel="stylesheet" href="/style.css"></head><body><header class="brand"><img class="logo" src="/acts_logo.png" alt="A.C.T.S. logo"><div><div class="bn">A.C.T.S.</div><div class="bs">ALLIANCE OF CHRISTIAN TEAMS IN SAUDI ARABIA</div></div></header><main>${b}</main></body></html>`;
   const send = (res, code, body, h = {}) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': "default-src 'self'", ...h }); res.end(body); };
   const go = (res, to, h = {}) => send(res, 303, '', { Location: to, ...h });
   const readBody = req => new Promise((ok, no) => { let d = ''; req.on('data', c => { d += c; if (d.length > 10000) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(Object.fromEntries(new URLSearchParams(d)))); });
-  const who = req => {
-    const m = /(?:^|; )sid=([a-f0-9]{64})/.exec(req.headers.cookie || '');
-    if (!m) return null;
-    return Q("select u.* from sessions s join users u on u.id=s.user_id where s.token=? and s.expires>? and u.status='approved'", sha(m[1]), Date.now());
-  };
-  const bar = (u, cur) => `<div class="bar"><strong>${esc(u.name)}</strong><form method="post" action="/logout"><button class="ghost">Log out</button></form></div>${u.role === 'member' ? `<nav class="nav">${[['/home', 'Home'], ['/check-in', 'Check in'], ['/course', 'Course'], ['/profile', 'Profile'], ['/about', 'About']].map(([h, t]) => `<a href="${h}"${h === cur ? ' class="on"' : ''}>${t}</a>`).join('')}</nav>` : ''}`;
   const deny = res => send(res, 403, page('Not allowed', '<p>Not allowed.</p>'));
-  const tabs = (cur, items) => `<nav class="tabs">${items.map(([h, t]) => h === cur ? `<strong>${t}</strong>` : `<a href="${h}">${t}</a>`).join('')}</nav>`;
-  const post1 = (action, fields, label, cls = '') => `<form method="post" action="${action}">${Object.entries(fields).map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}">`).join('')}<button class="${cls}">${label}</button></form>`;
   const dup = '<h1>Already registered</h1><p>An account or request with this email already exists. Try logging in, or use a different email.</p><p><a href="/login">Log in</a></p>';
   const check = (name, e, pw, g) => {
     const errs = [];
@@ -88,7 +49,7 @@ function createApp(db) {
       if (p === '/style.css') { res.writeHead(200, { 'Content-Type': 'text/css', 'Cache-Control': 'public, max-age=86400' }); return res.end(fs.readFileSync(__dirname + '/public/style.css')); }
       if (p === '/acts_logo.png') { res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' }); return res.end(fs.readFileSync('acts_logo.png')); }
       if (post) { const o = req.headers.origin; if (o && new URL(o).host !== req.headers.host) return deny(res); }
-      const me = who(req), form = post ? await readBody(req) : {};
+      const me = auth.currentUser(req), form = post ? await readBody(req) : {};
 
       if (p === '/') return go(res, me ? (me.role === 'member' ? '/home' : '/admin') : '/login');
 
@@ -117,25 +78,23 @@ function createApp(db) {
         return send(res, 200, page('Log in', '<h1>Log in</h1><form method="post"><label>Email<input name="email" type="email" required></label><label>Password<input name="password" type="password" required></label><button>Log in</button></form><p>New here? New members need approval from their group admin.</p><a class="btn" href="/request">Sign up</a>'));
       if (p === '/login' && post) {
         const e = (form.email || '').trim().toLowerCase(), key = e + '|' + req.socket.remoteAddress;
-        const f = fails.get(key) || { n: 0, until: 0 };
-        if (f.until > Date.now()) return send(res, 429, page('Too many attempts', '<p>Too many attempts. Please try again in a few minutes.</p>'));
+        const attempt = auth.loginFailure(key);
+        if (attempt.limited) return send(res, 429, page('Too many attempts', '<p>Too many attempts. Please try again in a few minutes.</p>'));
         const u = Q('select * from users where email=?', e);
         if (!(u && checkPw(form.password || '', u.pw))) {
-          f.n++; if (f.n >= 5) { f.until = Date.now() + 300000; f.n = 0; }
-          fails.set(key, f); log(u && u.id, 'login_failed', e);
+          log(u && u.id, 'login_failed', e);
           return send(res, 401, page('Log in', '<p>Wrong email or password.</p><p><a href="/login">Try again</a></p>'));
         }
         if (u.status === 'pending') return send(res, 403, page('Waiting', '<p>Your account is waiting for approval.</p>'));
         if (u.status !== 'approved') return send(res, 403, page('Not active', '<p>This account is not active. Please contact your group admin.</p>'));
-        fails.delete(key);
-        const t = crypto.randomBytes(32).toString('hex');
-        R('insert into sessions values(?,?,?)', sha(t), u.id, Date.now() + 8 * 3600e3);
+        auth.clearLoginFailures(key);
+        const t = auth.createSession(u.id);
         log(u.id, 'login', '');
         return go(res, '/', { 'Set-Cookie': `sid=${t}; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800${process.env.NODE_ENV === 'production' ? '; Secure' : ''}` });
       }
       if (p === '/logout' && post) {
         const m = /(?:^|; )sid=([a-f0-9]{64})/.exec(req.headers.cookie || '');
-        if (m) R('delete from sessions where token=?', sha(m[1]));
+        if (m) auth.removeSession(m[1]);
         if (me) log(me.id, 'logout', '');
         return go(res, '/login', { 'Set-Cookie': 'sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0' });
       }
