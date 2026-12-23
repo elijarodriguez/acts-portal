@@ -13,4 +13,4 @@ jobs:
       - name: Check JavaScript syntax
         run: node --check server.js && node --check auth.js && node --check db.js && node --check views.js && node --check server.test.js
       - name: Run security and authorization tests
-        run: node --test --test-reporter=spec server.test.js
+        run: npm run test:security
