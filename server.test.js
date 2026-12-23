@@ -53,3 +53,40 @@ test('the audit log cannot be edited or deleted', () => {
   assert.throws(() => db.prepare('delete from audit').run());
   assert.throws(() => db.prepare("update audit set action='x'").run());
 });
+
+test('sign-up errors name the problem and a repeat email is explained', async () => {
+  let r = await call('/request', { body: { name: '', email: 'bad', password: 'short', group: '1' } });
+  assert.equal(r.status, 400);
+  const txt = await r.text();
+  assert.match(txt, /full name/); assert.match(txt, /full email address/); assert.match(txt, /12 or more/);
+  r = await call('/request', { body: { name: 'Test Member', email: 'm1@example.local', password: 'member-pass-1234', group: '1' } });
+  assert.equal(r.status, 409);
+});
+
+test('a group admin sees only own members and can remove one', async () => {
+  const a1 = await login('admin1@example.local'), a2 = await login('admin2@example.local');
+  assert.match(await (await call('/admin/members', { cookie: a1.cookie })).text(), /Test Member/);
+  assert.doesNotMatch(await (await call('/admin/members', { cookie: a2.cookie })).text(), /Test Member/);
+  const id = uid('m1@example.local');
+  assert.equal((await call('/admin/remove', { cookie: a2.cookie, body: { id: String(id) } })).status, 404);
+  assert.equal(status('m1@example.local'), 'approved');
+  const m = await login('m1@example.local', 'member-pass-1234');
+  assert.equal((await call('/home', { cookie: m.cookie })).status, 200);
+  assert.equal((await call('/admin/remove', { cookie: a1.cookie, body: { id: String(id) } })).status, 303);
+  assert.equal(status('m1@example.local'), 'removed');
+  assert.equal((await call('/home', { cookie: m.cookie })).status, 303);
+  assert.equal((await login('m1@example.local', 'member-pass-1234')).r.status, 403);
+  assert.ok(db.prepare("select count(*) n from audit where action='member_removed'").get().n >= 1);
+});
+
+test('only the main admin can add a group admin', async () => {
+  const main = await login('main@example.local'), a2 = await login('admin2@example.local');
+  const g2 = db.prepare("select id from groups where name='Group 2'").get().id;
+  const body = { name: 'New Admin', email: 'newadmin@example.local', password: 'admin-pass-12345', group: String(g2) };
+  assert.equal((await call('/admin/add-admin', { cookie: a2.cookie, body })).status, 403);
+  assert.equal((await call('/admin/add-admin', { cookie: main.cookie, body })).status, 303);
+  const n = await login('newadmin@example.local', 'admin-pass-12345');
+  assert.equal(n.r.status, 303);
+  assert.match(await (await call('/admin', { cookie: n.cookie })).text(), /Pending requests/);
+  assert.equal((await call('/admin/add-admin', { cookie: main.cookie, body })).status, 409);
+});
