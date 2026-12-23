@@ -1,5 +1,5 @@
 'use strict';
-const http = require('http'), crypto = require('crypto');
+const http = require('http'), crypto = require('crypto'), fs = require('fs');
 const { DatabaseSync } = require('node:sqlite');
 
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
@@ -7,7 +7,6 @@ const hashPw = pw => { const s = crypto.randomBytes(16); return s.toString('hex'
 const checkPw = (pw, st) => { const [s, h] = st.split(':'); return crypto.timingSafeEqual(crypto.scryptSync(pw, Buffer.from(s, 'hex'), 32), Buffer.from(h, 'hex')); };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const CSS = 'body{margin:0;background:#0B1626;color:#F2EEE3;font-family:system-ui,sans-serif;line-height:1.45}header.brand{display:flex;align-items:center;gap:12px;padding:16px 24px;border-bottom:1px solid #6B6244;background:#070E19}.mark{width:44px;height:44px;border:1.5px solid #D3BA68;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#D3BA68;font-size:22px;flex:none}.bn{font-family:Georgia,serif;font-size:22px;letter-spacing:2px}.bs{font-size:10px;letter-spacing:1px;color:#D3BA68;font-weight:700}main{max-width:520px;margin:0 auto;padding:24px 24px 96px;display:flex;flex-direction:column;gap:14px}h1,h2{font-family:Georgia,serif;margin:0}h1{font-size:26px}h2{font-size:17px}p{margin:0;color:#B9C2CE}label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}input,select,textarea{min-height:46px;box-sizing:border-box;font-size:16px;padding:0 12px;border:1px solid #6F7F94;border-radius:10px;background:#12233A;color:#F2EEE3;font-family:inherit;color-scheme:dark}textarea{min-height:90px;padding:10px}button{min-height:46px;padding:0 18px;border:0;border-radius:10px;background:#D3BA68;color:#0B1626;font-size:16px;font-weight:700;cursor:pointer}button.ghost{background:transparent;color:#D3BA68;border:1px solid #D3BA68}a{color:#D3BA68}form{display:flex;flex-direction:column;gap:12px}.btn{display:flex;align-items:center;justify-content:center;min-height:46px;box-sizing:border-box;border:1px solid #D3BA68;border-radius:10px;color:#D3BA68;font-weight:700;text-decoration:none;background:transparent}.pad{padding:0 16px}.card,.item{background:#12233A;border:1px solid #6B6244;border-radius:12px;padding:14px}.card{display:flex;justify-content:space-between;align-items:center;gap:10px}.card form{flex-direction:row}.item h2{margin:0 0 4px;font-size:16px}.item p{margin:4px 0;color:#F2EEE3}.t{font-size:12px;color:#D3BA68;font-weight:700;letter-spacing:1px}.muted{color:#B9C2CE;font-size:14px}.pre{white-space:pre-wrap}.row2{display:flex;gap:6px}.bar{display:flex;justify-content:space-between;align-items:center}.bar form{flex-direction:row}.nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;background:#070E19;border-top:1px solid #6B6244;padding:6px 0}.nav a{padding:12px 18px;text-decoration:none;color:#B9C2CE;font-weight:600}.nav a.on{color:#D3BA68}.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs a,.tabs strong{padding:8px 14px;border-radius:8px;text-decoration:none}.tabs a{border:1px solid #6B6244}.tabs strong{background:#D3BA68;color:#0B1626}.vals{display:flex;gap:12px;align-items:flex-start}.num{width:30px;height:30px;border:1.5px solid #D3BA68;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#D3BA68;font-family:Georgia,serif;flex:none}@media(min-width:900px){body:has(.tabs) main{max-width:720px;margin-left:240px;padding-bottom:40px}body:has(.tabs) .tabs{position:fixed;left:0;top:77px;bottom:0;width:200px;flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;background:#070E19;padding:20px 14px;border-right:1px solid #6B6244}body:has(.tabs) .tabs a,body:has(.tabs) .tabs strong{display:block}}';
 
 function openDb(file) {
   const db = new DatabaseSync(file);
@@ -29,7 +28,7 @@ function seed(db) {
   const u = db.prepare("insert into users(name,email,pw,group_id,role,status) values(?,?,?,?,?,'approved')");
   const pw = hashPw('Local-pass-123');
   u.run('Main Admin', 'main@example.local', pw, null, 'main_admin');
-  for (const i of [1, 2, 3]) {
+  for (const i of Array.from({ length: 15 }, (_, n) => n + 1)) {
     const id = Number(g.run('Group ' + i).lastInsertRowid);
     u.run('Admin ' + i, `admin${i}@example.local`, pw, id, 'group_admin');
   }
@@ -41,7 +40,7 @@ function createApp(db) {
   const A = (s, ...a) => db.prepare(s).all(...a);
   const R = (s, ...a) => db.prepare(s).run(...a);
   const log = (uid, a, d) => R('insert into audit(user_id,action,detail) values(?,?,?)', uid ?? null, a, d ?? '');
-  const page = (t, b) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(t)}</title><link rel="stylesheet" href="/style.css"></head><body><header class="brand"><div class="mark">&#10013;</div><div><div class="bn">A.C.T.S.</div><div class="bs">ALLIANCE OF CHRISTIAN TEAMS IN SAUDI ARABIA</div></div></header><main>${b}</main></body></html>`;
+  const page = (t, b) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(t)}</title><link rel="stylesheet" href="/style.css"></head><body><header class="brand"><img class="logo" src="/acts_logo.png" alt="A.C.T.S. logo"><div><div class="bn">A.C.T.S.</div><div class="bs">ALLIANCE OF CHRISTIAN TEAMS IN SAUDI ARABIA</div></div></header><main>${b}</main></body></html>`;
   const send = (res, code, body, h = {}) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': "default-src 'self'", ...h }); res.end(body); };
   const go = (res, to, h = {}) => send(res, 303, '', { Location: to, ...h });
   const readBody = req => new Promise((ok, no) => { let d = ''; req.on('data', c => { d += c; if (d.length > 10000) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(Object.fromEntries(new URLSearchParams(d)))); });
@@ -50,7 +49,7 @@ function createApp(db) {
     if (!m) return null;
     return Q("select u.* from sessions s join users u on u.id=s.user_id where s.token=? and s.expires>? and u.status='approved'", sha(m[1]), Date.now());
   };
-  const bar = (u, cur) => `<div class="bar"><strong>${esc(u.name)}</strong><form method="post" action="/logout"><button class="ghost">Log out</button></form></div>${u.role === 'member' ? `<nav class="nav">${[['/home', 'Home'], ['/news', 'News'], ['/about', 'About']].map(([h, t]) => `<a href="${h}"${h === cur ? ' class="on"' : ''}>${t}</a>`).join('')}</nav>` : ''}`;
+  const bar = (u, cur) => `<div class="bar"><strong>${esc(u.name)}</strong><form method="post" action="/logout"><button class="ghost">Log out</button></form></div>${u.role === 'member' ? `<nav class="nav">${[['/home', 'Home'], ['/check-in', 'Check in'], ['/course', 'Course'], ['/profile', 'Profile'], ['/about', 'About']].map(([h, t]) => `<a href="${h}"${h === cur ? ' class="on"' : ''}>${t}</a>`).join('')}</nav>` : ''}`;
   const deny = res => send(res, 403, page('Not allowed', '<p>Not allowed.</p>'));
   const tabs = (cur, items) => `<nav class="tabs">${items.map(([h, t]) => h === cur ? `<strong>${t}</strong>` : `<a href="${h}">${t}</a>`).join('')}</nav>`;
   const post1 = (action, fields, label, cls = '') => `<form method="post" action="${action}">${Object.entries(fields).map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}">`).join('')}<button class="${cls}">${label}</button></form>`;
@@ -86,7 +85,8 @@ function createApp(db) {
   return http.createServer(async (req, res) => {
     try {
       const u0 = new URL(req.url, 'http://x'), p = u0.pathname, post = req.method === 'POST';
-      if (p === '/style.css') { res.writeHead(200, { 'Content-Type': 'text/css' }); return res.end(CSS); }
+      if (p === '/style.css') { res.writeHead(200, { 'Content-Type': 'text/css', 'Cache-Control': 'public, max-age=86400' }); return res.end(fs.readFileSync(__dirname + '/public/style.css')); }
+      if (p === '/acts_logo.png') { res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' }); return res.end(fs.readFileSync('acts_logo.png')); }
       if (post) { const o = req.headers.origin; if (o && new URL(o).host !== req.headers.host) return deny(res); }
       const me = who(req), form = post ? await readBody(req) : {};
 
@@ -147,13 +147,24 @@ function createApp(db) {
         return send(res, 200, page('Home', `${bar(me, '/home')}<h1>Welcome back</h1><p>${esc(g && g.name)}</p><h2>Coming up</h2>${upcoming(me.group_id, 3).map(evHtml).join('') || '<p>Nothing scheduled yet.</p>'}<h2>Announcements</h2>${latest(me.group_id, 3).map(anHtml).join('') || '<p>No announcements yet.</p>'}<a class="btn" href="/news">See all news</a><div class="item"><span class="t">OUR PHILOSOPHY</span><h2>By His Grace, Our Jobs, For His Glory</h2></div>`));
       }
 
+      if (p === '/check-in' || p === '/course' || p === '/profile') {
+        if (!me) return go(res, '/login');
+        if (me.role !== 'member') return go(res, '/admin');
+        const content = {
+          '/check-in': '<h1>Check in</h1><p>Service check-in will be available here. Check-in is optional and is not required to take the course.</p><div class="item"><span class="t">ATTENDANCE</span><p>No attendance records yet.</p></div>',
+          '/course': '<h1>Course</h1><p>The 22-session course will be available here.</p><div class="item"><span class="t">COURSE PROGRESS</span><p>Course sessions have not been configured yet.</p></div>',
+          '/profile': `<h1>Profile</h1><div class="item"><span class="t">MEMBER INFORMATION</span><p>${esc(me.name)}</p><p>${esc(me.email)}</p><p>Profile editing and certificates will be added after the requirements are confirmed.</p></div>`
+        }[p];
+        return send(res, 200, page(p.slice(1), `${bar(me, p)}${content}`));
+      }
+
       if (p === '/admin' || p === '/admin/members') {
         if (!me) return go(res, '/login');
         const msg = { added: 'Group admin added.', removed: 'Member removed.' }[u0.searchParams.get('msg')];
         const note = msg ? `<p><strong>${msg}</strong></p>` : '';
         if (me.role === 'group_admin') {
           const g = Q('select name from groups where id=?', me.group_id);
-          const t = tabs(p, [['/admin', 'Requests'], ['/admin/members', 'Members'], ['/admin/news', 'News']]);
+          const t = tabs(p, [['/admin', 'Requests'], ['/admin/attendance', 'Attendance'], ['/admin/news', 'Announcements'], ['/admin/schedule', 'Schedule'], ['/admin/members', 'Members']]);
           if (p === '/admin/members') {
             const rows = A("select id,name,email from users where group_id=? and status='approved' and role='member' order by name", me.group_id);
             return send(res, 200, page('Members', `${bar(me)}<h1>Members</h1><p>${esc(g.name)}</p>${t}${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}<br>${esc(r.email)}</span><a class="btn pad" href="/admin/remove?id=${r.id}">Remove</a></div>`).join('') || '<p>No members yet.</p>'}`));
@@ -222,12 +233,21 @@ function createApp(db) {
         if (!me) return go(res, '/login');
         if (me.role !== 'group_admin') return deny(res);
         const g = Q('select name from groups where id=?', me.group_id);
-        const t = tabs(p, [['/admin', 'Requests'], ['/admin/members', 'Members'], ['/admin/news', 'News']]);
+        const t = tabs(p, [['/admin', 'Requests'], ['/admin/attendance', 'Attendance'], ['/admin/news', 'Announcements'], ['/admin/schedule', 'Schedule'], ['/admin/members', 'Members']]);
         const msg = { saved: 'Saved.', deleted: 'Deleted.' }[u0.searchParams.get('msg')];
         const ans = A("select * from news where group_id=? and kind='announcement' order by id desc", me.group_id);
         const evs = A("select * from news where group_id=? and kind='event' order by event_date desc, event_time desc", me.group_id);
         const row = x => `<div class="card"><span>${esc(x.title)}<br><span class="muted">${x.kind === 'event' ? esc(x.event_date) + (x.event_date < today() ? ' (past)' : '') : esc(String(x.created_at).slice(0, 10))}</span></span><a class="btn pad" href="/admin/news/edit?id=${x.id}">Edit</a></div>`;
         return send(res, 200, page('News', `${bar(me)}<h1>News</h1><p>${esc(g.name)}</p>${t}${msg ? `<p><strong>${msg}</strong></p>` : ''}<h2>Post an announcement</h2><form method="post" action="/admin/news/add"><input type="hidden" name="kind" value="announcement"><label>Title<input name="title" required maxlength="120"></label><label>Message<textarea name="body" required maxlength="2000"></textarea></label><button>Post</button></form><h2>Add to the schedule</h2><form method="post" action="/admin/news/add"><input type="hidden" name="kind" value="event"><label>Title<input name="title" required maxlength="120"></label><label>Date<input name="date" type="date" required></label><label>Time<input name="time" type="time"></label><label>Place<input name="place" maxlength="120"></label><label>Notes<textarea name="body" maxlength="1000"></textarea></label><button>Add</button></form><h2>Announcements</h2>${ans.map(row).join('') || '<p>None yet.</p>'}<h2>Schedule</h2>${evs.map(row).join('') || '<p>None yet.</p>'}`));
+      }
+      if ((p === '/admin/attendance' || p === '/admin/schedule') && !post) {
+        if (!me) return go(res, '/login');
+        if (me.role !== 'group_admin') return deny(res);
+        const g = Q('select name from groups where id=?', me.group_id);
+        const t = tabs(p, [['/admin', 'Requests'], ['/admin/attendance', 'Attendance'], ['/admin/news', 'Announcements'], ['/admin/schedule', 'Schedule'], ['/admin/members', 'Members']]);
+        const title = p === '/admin/attendance' ? 'Attendance' : 'Schedule';
+        const text = p === '/admin/attendance' ? 'Service creation, QR check-in, and attendance management will be added in Phase 2.' : 'Schedule management is currently available through the Announcements area and will be separated in a later step.';
+        return send(res, 200, page(title, `${bar(me)}<h1>${title}</h1><p>${esc(g.name)}</p>${t}<div class="item"><span class="t">PHASE 1</span><p>${text}</p></div>`));
       }
       if (p === '/admin/news/add' && post) {
         if (!me || me.role !== 'group_admin') return deny(res);
