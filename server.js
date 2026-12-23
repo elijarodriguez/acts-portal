@@ -143,8 +143,14 @@ function createApp(db) {
         if (me.role === 'main_admin' && p === '/admin') {
           const rows = A("select g.name, (select count(*) from users where group_id=g.id and role='member' and status='approved') a, (select count(*) from users where group_id=g.id and status='pending') p, (select count(*) from news where group_id=g.id) n from groups g");
           const admins = A("select u.name,u.email,g.name gname from users u join groups g on g.id=u.group_id where u.role='group_admin' and u.status='approved' order by g.name,u.name");
-          const opts = A('select * from groups').map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
-          return send(res, 200, page('All groups', `${bar(me)}<h1>All groups</h1>${tabs('/admin', [['/admin', 'Overview'], ['/admin/audit', 'Audit log']])}${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}</span><span>${r.a} members, ${r.p} waiting, ${r.n} posts</span></div>`).join('')}<h2>Group admins</h2>${admins.map(a => `<div class="card"><span>${esc(a.name)}<br>${esc(a.email)}</span><span>${esc(a.gname)}</span></div>`).join('')}<h2>Add a group admin</h2><form method="post" action="/admin/add-admin"><label>Full name<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="200"></label><label>Password (12 or more characters)<input name="password" type="password" minlength="12" required></label><label>Group<select name="group" required>${opts}</select></label><button>Add group admin</button></form>`));
+          const members = A("select u.id,u.name,u.email,g.name gname from users u join groups g on g.id=u.group_id where u.role='member' and u.status='approved' order by g.name,u.name");
+          const memberOpts = members.reduce((html, member, index, list) => {
+            const previous = list[index - 1];
+            if (!previous || previous.gname !== member.gname) html += `${previous ? '</optgroup>' : ''}<optgroup label="${esc(member.gname)}">`;
+            html += `<option value="${member.id}">${esc(member.name)} — ${esc(member.email)}</option>`;
+            return index === list.length - 1 ? html + '</optgroup>' : html;
+          }, '');
+          return send(res, 200, page('All groups', `${bar(me)}<h1>All groups</h1>${tabs('/admin', [['/admin', 'Overview'], ['/admin/audit', 'Audit log']])}${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}</span><span>${r.a} members, ${r.p} waiting, ${r.n} posts</span></div>`).join('')}<h2>Group admins</h2>${admins.map(a => `<div class="card"><span>${esc(a.name)}<br>${esc(a.email)}</span><span>${esc(a.gname)}</span></div>`).join('')}<h2>Promote a member to group admin</h2><p class="muted">Only approved members can be promoted, and they remain assigned to their current group.</p><form method="post" action="/admin/add-admin"><label>Member<select name="member" required><option value="">Choose a member</option>${memberOpts}</select></label><button>Promote to group admin</button></form>`));
         }
         return deny(res);
       }
@@ -181,12 +187,11 @@ function createApp(db) {
       }
       if (p === '/admin/add-admin' && post) {
         if (!me || me.role !== 'main_admin') return deny(res);
-        const name = (form.name || '').trim(), e = (form.email || '').trim().toLowerCase(), pw = form.password || '', g = form.group || '';
-        const errs = check(name, e, pw, g);
-        if (errs.length) return send(res, 400, errPage(errs).replace('href="/request"', 'href="/admin"'));
-        if (Q('select id from users where email=?', e)) return send(res, 409, page('Already registered', dup));
-        const id = Number(R("insert into users(name,email,pw,group_id,role,status) values(?,?,?,?,'group_admin','approved')", name, e, hashPw(pw), Number(g)).lastInsertRowid);
-        log(me.id, 'group_admin_added', `user ${id} group ${g}`);
+        const id = /^\d+$/.test(form.member || '') ? Number(form.member) : -1;
+        const member = Q("select id,group_id from users where id=? and role='member' and status='approved'", id);
+        if (!member) return send(res, 404, page('Member not found', '<p>Choose an approved member.</p><p><a href="/admin">Back</a></p>'));
+        R("update users set role='group_admin' where id=? and role='member' and status='approved'", id);
+        log(me.id, 'group_admin_added', `user ${id} group ${member.group_id}`);
         return go(res, '/admin?msg=added');
       }
       if (p === '/about') {

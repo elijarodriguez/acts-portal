@@ -16,6 +16,10 @@ function openDb(file) {
     create table if not exists sessions(token text primary key, user_id integer, expires integer);
     create table if not exists audit(id integer primary key, at text default current_timestamp, user_id integer, action text, detail text);
     create table if not exists news(id integer primary key, group_id integer not null, kind text, title text, body text, place text, event_date text, event_time text, created_by integer, created_at text default current_timestamp, updated_at text);
+    create index if not exists users_group_status_idx on users(group_id, status);
+    create index if not exists news_group_kind_date_idx on news(group_id, kind, event_date);
+    create index if not exists sessions_expires_idx on sessions(expires);
+    create index if not exists audit_id_idx on audit(id);
     create trigger if not exists audit_no_update before update on audit begin select raise(abort, 'audit log is append-only'); end;
     create trigger if not exists audit_no_delete before delete on audit begin select raise(abort, 'audit log is append-only'); end;`);
   if (!db.prepare('pragma table_info(users)').all().some(column => column.name === 'requested_at')) {
