@@ -15,3 +15,5 @@ Delete `data.db` to start fresh.
 Block 1 features: sign-up with clear errors, group admin approval, members list, remove member (with a confirm step), main admin adds group admins, audit log.
 
 Block 2 (group news): group admins post announcements and schedule entries under the News tab; members see only their own group's news on Home and on /news.
+
+Design: A.C.T.S. navy and gold theme on every page, About page, and members who were removed can sign up again.

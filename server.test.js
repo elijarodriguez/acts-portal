@@ -143,3 +143,25 @@ test('news forms are checked', async () => {
   assert.equal((await post({ kind: 'announcement', title: '', body: '' })).status, 400);
   assert.equal((await post({ kind: 'other', title: 't', body: 'b' })).status, 400);
 });
+
+test('a removed member can sign up again, but a pending or approved one cannot', async () => {
+  assert.equal(status('m1@example.local'), 'removed');
+  const body = { name: 'Test Member Again', email: 'm1@example.local', password: 'new-member-pass-12', group: String(gid('Group 2')) };
+  assert.equal((await call('/request', { body })).status, 200);
+  assert.equal(status('m1@example.local'), 'pending');
+  assert.equal(db.prepare("select group_id g from users where email='m1@example.local'").get().g, gid('Group 2'));
+  assert.equal((await call('/request', { body })).status, 409);
+  assert.equal((await login('m1@example.local', 'new-member-pass-12')).r.status, 403);
+  const a2 = await login('admin2@example.local');
+  await call('/admin/decide', { cookie: a2.cookie, body: { id: String(uid('m1@example.local')), decision: 'approve' } });
+  assert.equal((await login('m1@example.local', 'new-member-pass-12')).r.status, 303);
+  assert.equal((await call('/request', { body })).status, 409);
+  assert.equal((await call('/request', { body: { name: 'X', email: 'admin1@example.local', password: 'member-pass-1234', group: '1' } })).status, 409);
+});
+
+test('the About page needs a login and shows the client wording', async () => {
+  assert.equal((await call('/about')).status, 303);
+  const m = await login('n1@example.local', 'member-pass-1234');
+  const txt = await (await call('/about', { cookie: m.cookie })).text();
+  assert.match(txt, /Core values/); assert.match(txt, /By His Grace/); assert.match(txt, /class="nav"/);
+});
