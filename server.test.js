@@ -90,3 +90,56 @@ test('only the main admin can add a group admin', async () => {
   assert.match(await (await call('/admin', { cookie: n.cookie })).text(), /Pending requests/);
   assert.equal((await call('/admin/add-admin', { cookie: main.cookie, body })).status, 409);
 });
+
+const gid = n => db.prepare('select id from groups where name=?').get(n).id;
+async function member(email, group, adminEmail) {
+  await call('/request', { body: { name: 'M ' + email, email, password: 'member-pass-1234', group: String(gid(group)) } });
+  const a = await login(adminEmail);
+  await call('/admin/decide', { cookie: a.cookie, body: { id: String(uid(email)), decision: 'approve' } });
+  return (await login(email, 'member-pass-1234')).cookie;
+}
+
+test('news is visible only to members of the same group, and past events are hidden', async () => {
+  const a1 = await login('admin1@example.local');
+  const c1 = await member('n1@example.local', 'Group 1', 'admin1@example.local');
+  const c2 = await member('n2@example.local', 'Group 2', 'admin2@example.local');
+  const date = new Date(Date.now() + 864e5 * 7).toISOString().slice(0, 10);
+  assert.equal((await call('/admin/news/add', { cookie: a1.cookie, body: { kind: 'announcement', title: 'Hello group one', body: 'First message' } })).status, 303);
+  assert.equal((await call('/admin/news/add', { cookie: a1.cookie, body: { kind: 'event', title: 'Sunday service', date, time: '09:00', place: 'Main hall', body: '' } })).status, 303);
+  assert.equal((await call('/admin/news/add', { cookie: a1.cookie, body: { kind: 'event', title: 'Old event', date: '2020-01-01', time: '', place: '', body: '' } })).status, 303);
+  const h1 = await (await call('/home', { cookie: c1 })).text();
+  assert.match(h1, /Hello group one/); assert.match(h1, /Sunday service/);
+  const n1 = await (await call('/news', { cookie: c1 })).text();
+  assert.doesNotMatch(n1, /Old event/);
+  assert.doesNotMatch(await (await call('/home', { cookie: c2 })).text(), /Hello group one|Sunday service/);
+  assert.doesNotMatch(await (await call('/news', { cookie: c2 })).text(), /Hello group one/);
+  const adminPage = await (await call('/admin/news', { cookie: a1.cookie })).text();
+  assert.match(adminPage, /Post an announcement/); assert.match(adminPage, /Old event/);
+  const id = db.prepare("select id from news where title='Hello group one'").get().id;
+  assert.equal((await call('/admin/news/edit?id=' + id, { cookie: a1.cookie })).status, 200);
+});
+
+test('only the own group admin can change news, and every change is logged', async () => {
+  const a1 = await login('admin1@example.local'), a2 = await login('admin2@example.local');
+  const m = await login('n1@example.local', 'member-pass-1234');
+  const id = db.prepare("select id from news where title='Hello group one'").get().id;
+  assert.equal((await call('/admin/news/add', { cookie: m.cookie, body: { kind: 'announcement', title: 'x', body: 'y' } })).status, 403);
+  assert.equal((await call('/admin/news/edit', { cookie: a2.cookie, body: { id: String(id), title: 'Hacked', body: 'z' } })).status, 404);
+  assert.equal((await call('/admin/news/edit?id=' + id, { cookie: a2.cookie })).status, 404);
+  assert.equal((await call('/admin/news/delete', { cookie: a2.cookie, body: { id: String(id) } })).status, 404);
+  assert.equal(db.prepare('select title from news where id=?').get(id).title, 'Hello group one');
+  assert.equal((await call('/admin/news/edit', { cookie: a1.cookie, body: { id: String(id), title: 'Hello again', body: 'Changed' } })).status, 303);
+  assert.equal(db.prepare('select title from news where id=?').get(id).title, 'Hello again');
+  assert.equal((await call('/admin/news/delete', { cookie: a1.cookie, body: { id: String(id) } })).status, 303);
+  assert.equal(db.prepare('select count(*) n from news where id=?').get(id).n, 0);
+  const acts = db.prepare("select action from audit where action like 'news_%'").all().map(r => r.action);
+  for (const a of ['news_created', 'news_edited', 'news_deleted']) assert.ok(acts.includes(a), a);
+});
+
+test('news forms are checked', async () => {
+  const a1 = await login('admin1@example.local');
+  const post = body => call('/admin/news/add', { cookie: a1.cookie, body });
+  assert.equal((await post({ kind: 'event', title: 'No date', date: '', time: '', place: '', body: '' })).status, 400);
+  assert.equal((await post({ kind: 'announcement', title: '', body: '' })).status, 400);
+  assert.equal((await post({ kind: 'other', title: 't', body: 'b' })).status, 400);
+});

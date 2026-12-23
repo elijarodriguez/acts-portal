@@ -13,3 +13,5 @@ To try it: open /request, request an account for Group 1, log in as admin1@examp
 Delete `data.db` to start fresh.
 
 Block 1 features: sign-up with clear errors, group admin approval, members list, remove member (with a confirm step), main admin adds group admins, audit log.
+
+Block 2 (group news): group admins post announcements and schedule entries under the News tab; members see only their own group's news on Home and on /news.

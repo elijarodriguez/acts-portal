@@ -7,7 +7,7 @@ const hashPw = pw => { const s = crypto.randomBytes(16); return s.toString('hex'
 const checkPw = (pw, st) => { const [s, h] = st.split(':'); return crypto.timingSafeEqual(crypto.scryptSync(pw, Buffer.from(s, 'hex'), 32), Buffer.from(h, 'hex')); };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const CSS = 'body{margin:0;background:#F7F6F2;font-family:system-ui,sans-serif;color:#1B2430}main{max-width:480px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:14px}label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}input,select{min-height:44px;font-size:16px;padding:0 10px;border:1px solid #B9B4A8;border-radius:8px}button{min-height:44px;padding:0 16px;border:0;border-radius:8px;background:#2F5D8A;color:#fff;font-size:16px;font-weight:600}a{color:#2F5D8A}form{display:flex;flex-direction:column;gap:12px}.card{background:#fff;border:1px solid #DDD9CF;border-radius:10px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}.card form{flex-direction:row}.bar{display:flex;justify-content:space-between;align-items:center}.btn{display:flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box;border:1px solid #2F5D8A;border-radius:8px;color:#2F5D8A;font-weight:600;text-decoration:none;background:#fff}';
+const CSS = 'body{margin:0;background:#F7F6F2;font-family:system-ui,sans-serif;color:#1B2430}main{max-width:480px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:14px}label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}input,select,textarea{min-height:44px;font-size:16px;padding:0 10px;border:1px solid #B9B4A8;border-radius:8px}button{min-height:44px;padding:0 16px;border:0;border-radius:8px;background:#2F5D8A;color:#fff;font-size:16px;font-weight:600}a{color:#2F5D8A}form{display:flex;flex-direction:column;gap:12px}.card{background:#fff;border:1px solid #DDD9CF;border-radius:10px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}.card form{flex-direction:row}.bar{display:flex;justify-content:space-between;align-items:center}.item{background:#fff;border:1px solid #DDD9CF;border-radius:10px;padding:12px}.item h2{margin:0 0 4px;font-size:16px}.item p{margin:4px 0}.pre{white-space:pre-wrap}.muted{color:#4A5360;font-size:14px}.row2{display:flex;gap:6px}.pad{padding:0 14px}textarea{min-height:90px;padding:10px;font-family:inherit}.btn{display:flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box;border:1px solid #2F5D8A;border-radius:8px;color:#2F5D8A;font-weight:600;text-decoration:none;background:#fff}';
 
 function openDb(file) {
   const db = new DatabaseSync(file);
@@ -16,6 +16,7 @@ function openDb(file) {
     create table if not exists users(id integer primary key, name text, email text unique, pw text, group_id integer, role text default 'member', status text default 'pending');
     create table if not exists sessions(token text primary key, user_id integer, expires integer);
     create table if not exists audit(id integer primary key, at text default current_timestamp, user_id integer, action text, detail text);
+    create table if not exists news(id integer primary key, group_id integer not null, kind text, title text, body text, place text, event_date text, event_time text, created_by integer, created_at text default current_timestamp, updated_at text);
     create trigger if not exists audit_no_update before update on audit begin select raise(abort, 'audit log is append-only'); end;
     create trigger if not exists audit_no_delete before delete on audit begin select raise(abort, 'audit log is append-only'); end;`);
   return db;
@@ -64,6 +65,24 @@ function createApp(db) {
   };
   const errPage = errs => page('Check your details', `<h1>Please fix this</h1>${errs.map(x => `<p>${esc(x)}</p>`).join('')}<p><a href="/request">Back</a></p>`);
 
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const upcoming = (gid, n) => A("select * from news where group_id=? and kind='event' and event_date>=? order by event_date,event_time limit ?", gid, today(), n);
+  const latest = (gid, n) => A("select * from news where group_id=? and kind='announcement' order by id desc limit ?", gid, n);
+  const evHtml = e => `<div class="item"><h2>${esc(e.title)}</h2><p class="muted">${esc(e.event_date)}${e.event_time ? ' at ' + esc(e.event_time) : ''}${e.place ? ' · ' + esc(e.place) : ''}</p>${e.body ? `<p class="pre">${esc(e.body)}</p>` : ''}</div>`;
+  const anHtml = a => `<div class="item"><h2>${esc(a.title)}</h2><p class="pre">${esc(a.body)}</p><p class="muted">${esc(String(a.created_at).slice(0, 10))}</p></div>`;
+  const newsCheck = (kind, f) => {
+    const title = (f.title || '').trim(), body = (f.body || '').trim(), place = (f.place || '').trim(), date = f.date || '', time = f.time || '';
+    const errs = [];
+    if (!title || title.length > 120) errs.push('Please enter a title (up to 120 characters).');
+    if (kind === 'announcement' && (!body || body.length > 2000)) errs.push('Please enter a message (up to 2000 characters).');
+    if (kind === 'event') {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date))) errs.push('Please choose a date.');
+      if (time && !/^\d{2}:\d{2}$/.test(time)) errs.push('Please enter a valid time.');
+      if (place.length > 120 || body.length > 1000) errs.push('The place or notes are too long.');
+    }
+    const ev = kind === 'event';
+    return { errs, v: { title, body, place: ev ? place : '', date: ev ? date : null, time: ev ? (time || null) : null } };
+  };
   return http.createServer(async (req, res) => {
     try {
       const u0 = new URL(req.url, 'http://x'), p = u0.pathname, post = req.method === 'POST';
@@ -118,7 +137,7 @@ function createApp(db) {
         if (!me) return go(res, '/login');
         if (me.role !== 'member') return go(res, '/admin');
         const g = Q('select name from groups where id=?', me.group_id);
-        return send(res, 200, page('Home', `${bar(me)}<h1>Welcome, ${esc(me.name)}</h1><p>Group: ${esc(g && g.name)}</p><p>Schedule, check-in, and the course will appear here in later steps.</p>`));
+        return send(res, 200, page('Home', `${bar(me)}<h1>Welcome, ${esc(me.name)}</h1><p>Group: ${esc(g && g.name)}</p><h2>Coming up</h2>${upcoming(me.group_id, 3).map(evHtml).join('') || '<p>Nothing scheduled yet.</p>'}<h2>Announcements</h2>${latest(me.group_id, 3).map(anHtml).join('') || '<p>No announcements yet.</p>'}<a class="btn" href="/news">See all news</a><p>Check-in and the course will appear here in later steps.</p>`));
       }
 
       if (p === '/admin' || p === '/admin/members') {
@@ -127,20 +146,20 @@ function createApp(db) {
         const note = msg ? `<p><strong>${msg}</strong></p>` : '';
         if (me.role === 'group_admin') {
           const g = Q('select name from groups where id=?', me.group_id);
-          const t = tabs(p, [['/admin', 'Requests'], ['/admin/members', 'Members']]);
+          const t = tabs(p, [['/admin', 'Requests'], ['/admin/members', 'Members'], ['/admin/news', 'News']]);
           if (p === '/admin/members') {
             const rows = A("select id,name,email from users where group_id=? and status='approved' and role='member' order by name", me.group_id);
-            return send(res, 200, page('Members', `${bar(me)}<h1>Members</h1><p>${esc(g.name)}</p>${t}${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}<br>${esc(r.email)}</span><a class="btn" style="padding:0 14px" href="/admin/remove?id=${r.id}">Remove</a></div>`).join('') || '<p>No members yet.</p>'}`));
+            return send(res, 200, page('Members', `${bar(me)}<h1>Members</h1><p>${esc(g.name)}</p>${t}${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}<br>${esc(r.email)}</span><a class="btn pad" href="/admin/remove?id=${r.id}">Remove</a></div>`).join('') || '<p>No members yet.</p>'}`));
           }
           const rows = A("select id,name,email from users where group_id=? and status='pending' and role='member'", me.group_id);
           const btn = (id, d, tx) => post1('/admin/decide', { id, decision: d }, tx);
-          return send(res, 200, page('Requests', `${bar(me)}<h1>Pending requests</h1><p>${esc(g.name)}</p>${t}${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}<br>${esc(r.email)}</span><span style="display:flex;gap:6px">${btn(r.id, 'approve', 'Approve')}${btn(r.id, 'reject', 'Reject')}</span></div>`).join('') || '<p>No pending requests.</p>'}`));
+          return send(res, 200, page('Requests', `${bar(me)}<h1>Pending requests</h1><p>${esc(g.name)}</p>${t}${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}<br>${esc(r.email)}</span><span class="row2">${btn(r.id, 'approve', 'Approve')}${btn(r.id, 'reject', 'Reject')}</span></div>`).join('') || '<p>No pending requests.</p>'}`));
         }
         if (me.role === 'main_admin' && p === '/admin') {
-          const rows = A("select g.name, (select count(*) from users where group_id=g.id and role='member' and status='approved') a, (select count(*) from users where group_id=g.id and status='pending') p from groups g");
+          const rows = A("select g.name, (select count(*) from users where group_id=g.id and role='member' and status='approved') a, (select count(*) from users where group_id=g.id and status='pending') p, (select count(*) from news where group_id=g.id) n from groups g");
           const admins = A("select u.name,u.email,g.name gname from users u join groups g on g.id=u.group_id where u.role='group_admin' and u.status='approved' order by g.name,u.name");
           const opts = A('select * from groups').map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
-          return send(res, 200, page('All groups', `${bar(me)}<h1>All groups</h1>${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}</span><span>${r.a} members, ${r.p} waiting</span></div>`).join('')}<h2>Group admins</h2>${admins.map(a => `<div class="card"><span>${esc(a.name)}<br>${esc(a.email)}</span><span>${esc(a.gname)}</span></div>`).join('')}<h2>Add a group admin</h2><form method="post" action="/admin/add-admin"><label>Full name<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="200"></label><label>Password (12 or more characters)<input name="password" type="password" minlength="12" required></label><label>Group<select name="group" required>${opts}</select></label><button>Add group admin</button></form>`));
+          return send(res, 200, page('All groups', `${bar(me)}<h1>All groups</h1>${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}</span><span>${r.a} members, ${r.p} waiting, ${r.n} posts</span></div>`).join('')}<h2>Group admins</h2>${admins.map(a => `<div class="card"><span>${esc(a.name)}<br>${esc(a.email)}</span><span>${esc(a.gname)}</span></div>`).join('')}<h2>Add a group admin</h2><form method="post" action="/admin/add-admin"><label>Full name<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="200"></label><label>Password (12 or more characters)<input name="password" type="password" minlength="12" required></label><label>Group<select name="group" required>${opts}</select></label><button>Add group admin</button></form>`));
         }
         return deny(res);
       }
@@ -178,6 +197,60 @@ function createApp(db) {
         const id = Number(R("insert into users(name,email,pw,group_id,role,status) values(?,?,?,?,'group_admin','approved')", name, e, hashPw(pw), Number(g)).lastInsertRowid);
         log(me.id, 'group_admin_added', `user ${id} group ${g}`);
         return go(res, '/admin?msg=added');
+      }
+      const back = errs => errPage(errs).replace('href="/request"', 'href="/admin/news"');
+      const nid = v => /^\d+$/.test(v || '') ? Number(v) : -1;
+      if (p === '/news') {
+        if (!me) return go(res, '/login');
+        if (me.role !== 'member') return go(res, '/admin');
+        return send(res, 200, page('News', `${bar(me)}<h1>News</h1><p><a href="/home">Back to home</a></p><h2>Schedule</h2>${upcoming(me.group_id, 100).map(evHtml).join('') || '<p>Nothing scheduled yet.</p>'}<h2>Announcements</h2>${latest(me.group_id, 100).map(anHtml).join('') || '<p>No announcements yet.</p>'}`));
+      }
+      if (p === '/admin/news' && !post) {
+        if (!me) return go(res, '/login');
+        if (me.role !== 'group_admin') return deny(res);
+        const g = Q('select name from groups where id=?', me.group_id);
+        const t = tabs(p, [['/admin', 'Requests'], ['/admin/members', 'Members'], ['/admin/news', 'News']]);
+        const msg = { saved: 'Saved.', deleted: 'Deleted.' }[u0.searchParams.get('msg')];
+        const ans = A("select * from news where group_id=? and kind='announcement' order by id desc", me.group_id);
+        const evs = A("select * from news where group_id=? and kind='event' order by event_date desc, event_time desc", me.group_id);
+        const row = x => `<div class="card"><span>${esc(x.title)}<br><span class="muted">${x.kind === 'event' ? esc(x.event_date) + (x.event_date < today() ? ' (past)' : '') : esc(String(x.created_at).slice(0, 10))}</span></span><a class="btn pad" href="/admin/news/edit?id=${x.id}">Edit</a></div>`;
+        return send(res, 200, page('News', `${bar(me)}<h1>News</h1><p>${esc(g.name)}</p>${t}${msg ? `<p><strong>${msg}</strong></p>` : ''}<h2>Post an announcement</h2><form method="post" action="/admin/news/add"><input type="hidden" name="kind" value="announcement"><label>Title<input name="title" required maxlength="120"></label><label>Message<textarea name="body" required maxlength="2000"></textarea></label><button>Post</button></form><h2>Add to the schedule</h2><form method="post" action="/admin/news/add"><input type="hidden" name="kind" value="event"><label>Title<input name="title" required maxlength="120"></label><label>Date<input name="date" type="date" required></label><label>Time<input name="time" type="time"></label><label>Place<input name="place" maxlength="120"></label><label>Notes<textarea name="body" maxlength="1000"></textarea></label><button>Add</button></form><h2>Announcements</h2>${ans.map(row).join('') || '<p>None yet.</p>'}<h2>Schedule</h2>${evs.map(row).join('') || '<p>None yet.</p>'}`));
+      }
+      if (p === '/admin/news/add' && post) {
+        if (!me || me.role !== 'group_admin') return deny(res);
+        const kind = form.kind;
+        if (kind !== 'announcement' && kind !== 'event') return send(res, 400, back(['Unknown type.']));
+        const { errs, v } = newsCheck(kind, form);
+        if (errs.length) return send(res, 400, back(errs));
+        const id = Number(R('insert into news(group_id,kind,title,body,place,event_date,event_time,created_by) values(?,?,?,?,?,?,?,?)', me.group_id, kind, v.title, v.body, v.place, v.date, v.time, me.id).lastInsertRowid);
+        log(me.id, 'news_created', `${kind} ${id}`);
+        return go(res, '/admin/news?msg=saved');
+      }
+      if (p === '/admin/news/edit' && !post) {
+        if (!me) return go(res, '/login');
+        if (me.role !== 'group_admin') return deny(res);
+        const n = Q('select * from news where id=? and group_id=?', nid(u0.searchParams.get('id')), me.group_id);
+        if (!n) return send(res, 404, page('Not found', '<p>Not found.</p>'));
+        const ev = n.kind === 'event';
+        return send(res, 200, page('Edit', `${bar(me)}<h1>Edit ${ev ? 'schedule entry' : 'announcement'}</h1><form method="post" action="/admin/news/edit"><input type="hidden" name="id" value="${n.id}"><label>Title<input name="title" required maxlength="120" value="${esc(n.title)}"></label>${ev ? `<label>Date<input name="date" type="date" required value="${esc(n.event_date)}"></label><label>Time<input name="time" type="time" value="${esc(n.event_time)}"></label><label>Place<input name="place" maxlength="120" value="${esc(n.place)}"></label>` : ''}<label>${ev ? 'Notes' : 'Message'}<textarea name="body" maxlength="2000"${ev ? '' : ' required'}>${esc(n.body)}</textarea></label><button>Save</button></form><h2>Delete</h2><p>Deleting removes it for everyone in your group.</p>${post1('/admin/news/delete', { id: n.id }, 'Delete')}<a class="btn" href="/admin/news">Cancel</a>`));
+      }
+      if (p === '/admin/news/edit' && post) {
+        if (!me || me.role !== 'group_admin') return deny(res);
+        const id = nid(form.id), n = Q('select * from news where id=? and group_id=?', id, me.group_id);
+        if (!n) return send(res, 404, page('Not found', '<p>Not found.</p>'));
+        const { errs, v } = newsCheck(n.kind, form);
+        if (errs.length) return send(res, 400, back(errs));
+        R('update news set title=?,body=?,place=?,event_date=?,event_time=?,updated_at=current_timestamp where id=? and group_id=?', v.title, v.body, v.place, v.date, v.time, id, me.group_id);
+        log(me.id, 'news_edited', `${n.kind} ${id}`);
+        return go(res, '/admin/news?msg=saved');
+      }
+      if (p === '/admin/news/delete' && post) {
+        if (!me || me.role !== 'group_admin') return deny(res);
+        const id = nid(form.id), n = Q('select kind from news where id=? and group_id=?', id, me.group_id);
+        if (!n) return send(res, 404, page('Not found', '<p>Not found.</p>'));
+        R('delete from news where id=? and group_id=?', id, me.group_id);
+        log(me.id, 'news_deleted', `${n.kind} ${id}`);
+        return go(res, '/admin/news?msg=deleted');
       }
       send(res, 404, page('Not found', '<p>Page not found.</p>'));
     } catch (err) {
