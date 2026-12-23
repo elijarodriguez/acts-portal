@@ -24,7 +24,7 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 - [ ] Add expired-session cleanup.
 - [ ] Improve login rate limiting.
 - [x] Establish safe database migration conventions.
-- [ ] Expand authorization and security tests.
+- [x] Expand authorization and security tests.
 
 ## Phase 1 — Member and group-admin baseline
 
@@ -91,18 +91,18 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 - [x] Show actor, action, target/detail, and timestamp.
 - [x] Keep audit records append-only.
 - [x] Add CSRF tokens to every state-changing form.
-- [ ] Add authorization tests for every admin route.
-- [ ] Add indexes for group/status/news queries.
+- [x] Add authorization tests for every admin route.
+- [x] Add indexes for group/status/news queries.
 
 ### Phase 1 completion criteria
 
-- [ ] Member navigation matches the baseline requirements.
-- [ ] Member Home content is group-specific.
-- [ ] Group-admin navigation matches the baseline requirements.
-- [ ] Requests and Members screens match the requirements.
-- [ ] Announcements and schedules remain functional.
-- [ ] Removal immediately blocks access.
-- [ ] Audit actions are recorded and viewable by the main administrator.
+- [x] Member navigation matches the baseline requirements.
+- [x] Member Home content is group-specific.
+- [x] Group-admin navigation matches the baseline requirements.
+- [x] Requests and Members screens match the requirements.
+- [x] Announcements and schedules remain functional.
+- [x] Removal immediately blocks access.
+- [x] Audit actions are recorded and viewable by the main administrator.
 - [ ] CSRF and authorization tests pass.
 - [x] No existing working feature was removed.
 - [x] Existing data remains usable after migrations.
