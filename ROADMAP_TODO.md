@@ -33,55 +33,55 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 - [x] Add Home, Check in, Course, Profile, and About navigation.
 - [x] Preserve responsive bottom navigation on mobile.
 - [ ] Confirm desktop layout behavior.
-- [ ] Match the mockup colors, spacing, cards, typography, and navigation.
+- [x] Match the mockup colors, spacing, cards, typography, and navigation.
 - [ ] Correct visible character-encoding issues.
 
 ### Member home
 
-- [ ] Display the member's name in the greeting.
-- [ ] Add a next-service card with date, time, and venue.
-- [ ] Display the latest group announcement.
+- [x] Display the member's name in the greeting.
+- [x] Add a next-service card with date, time, and venue.
+- [x] Display the latest group announcement.
 - [ ] Add the course progress card when course data exists.
-- [ ] Keep all content scoped to the member's group.
-- [ ] Keep the A.C.T.S. philosophy card.
+- [x] Keep all content scoped to the member's group.
+- [x] Keep the A.C.T.S. philosophy card.
 
 ### Member profile
 
-- [ ] Add the Profile page.
+- [x] Add the Profile page.
 - [ ] Confirm whether profile data is read-only or editable.
-- [ ] Display only approved member information.
+- [x] Display only approved member information.
 - [ ] Reserve the certificate area for Phase 4.
 
 ### Group-admin navigation
 
-- [ ] Add Requests, Attendance, Announcements, Schedule, and Members navigation.
+- [x] Add Requests, Attendance, Announcements, Schedule, and Members navigation.
 - [ ] Add responsive behavior for smaller screens.
-- [ ] Keep all admin queries filtered by assigned group.
+- [x] Keep all admin queries filtered by assigned group.
 
 ### Requests
 
-- [ ] Display member name, contact, and request date.
-- [ ] Display the approved-member count.
-- [ ] Keep approve/reject actions group-scoped.
-- [ ] Record actor and timestamp for decisions.
-- [ ] Add cross-group approval tests.
+- [x] Display member name, contact, and request date.
+- [x] Display the approved-member count.
+- [x] Keep approve/reject actions group-scoped.
+- [x] Record actor and timestamp for decisions.
+- [x] Add cross-group approval tests.
 
 ### Members
 
-- [ ] Display name, contact, join date, and status.
-- [ ] Keep the list restricted to the admin's group.
-- [ ] Require confirmation before removal.
-- [ ] Invalidate removed-member sessions immediately.
+- [x] Display name, contact, join date, and status.
+- [x] Keep the list restricted to the admin's group.
+- [x] Require confirmation before removal.
+- [x] Invalidate removed-member sessions immediately.
 - [ ] Preserve future historical attendance/course records after removal.
-- [ ] Add cross-group member-access tests.
+- [x] Add cross-group member-access tests.
 
 ### Schedule and announcements
 
 - [ ] Decide whether schedule entries and attendance-enabled services are separate concepts.
-- [ ] Keep current schedule behavior working.
-- [ ] Ensure Home selects the correct upcoming schedule entry.
+- [x] Keep current schedule behavior working.
+- [x] Ensure Home selects the correct upcoming schedule entry.
 - [ ] Confirm timezone behavior.
-- [ ] Keep announcements group-scoped for create, edit, and delete.
+- [x] Keep announcements group-scoped for create, edit, and delete.
 - [ ] Match the announcement layout to the mockups.
 - [ ] Decide whether deleted content is soft-deleted or permanently deleted.
 
@@ -89,7 +89,7 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 
 - [ ] Add a main-admin audit-log page.
 - [ ] Show actor, action, target/detail, and timestamp.
-- [ ] Keep audit records append-only.
+- [x] Keep audit records append-only.
 - [ ] Add CSRF tokens to every state-changing form.
 - [ ] Add authorization tests for every admin route.
 - [ ] Add indexes for group/status/news queries.
@@ -163,7 +163,7 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 
 ## Phase 5 — Main administration and production readiness
 
-- [ ] Expand the overview to all 16 groups.
+- [ ] Expand the overview to all 15 groups.
 - [ ] Add member totals.
 - [ ] Add attendance summaries.
 - [ ] Add course-progress summaries.

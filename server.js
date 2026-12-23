@@ -25,11 +25,11 @@ function createApp(db) {
   };
   const errPage = errs => page('Check your details', `<h1>Please fix this</h1>${errs.map(x => `<p>${esc(x)}</p>`).join('')}<p><a href="/request">Back</a></p>`);
 
-  const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const upcoming = (gid, n) => A("select * from news where group_id=? and kind='event' and event_date>=? order by event_date,event_time limit ?", gid, today(), n);
   const latest = (gid, n) => A("select * from news where group_id=? and kind='announcement' order by id desc limit ?", gid, n);
   const evHtml = e => `<div class="item"><span class="t">SCHEDULE</span><h2>${esc(e.title)}</h2><p class="muted">${esc(e.event_date)}${e.event_time ? ' at ' + esc(e.event_time) : ''}${e.place ? ' · ' + esc(e.place) : ''}</p>${e.body ? `<p class="pre">${esc(e.body)}</p>` : ''}</div>`;
-  const anHtml = a => `<div class="item"><span class="t">ANNOUNCEMENT</span><h2>${esc(a.title)}</h2><p class="pre">${esc(a.body)}</p><p class="muted">${esc(String(a.created_at).slice(0, 10))}</p></div>`;
+  const anHtml = a => `<article class="announcement-card"><span class="t">ANNOUNCEMENT</span><h2>${esc(a.title)}</h2><p class="pre">${esc(a.body)}</p><p class="muted">${esc(String(a.created_at).slice(0, 10))}</p></article>`;
   const newsCheck = (kind, f) => {
     const title = (f.title || '').trim(), body = (f.body || '').trim(), place = (f.place || '').trim(), date = f.date || '', time = f.time || '';
     const errs = [];
@@ -64,11 +64,11 @@ function createApp(db) {
         const old = Q('select id,role,status from users where email=?', e);
         if (old && !(old.role === 'member' && (old.status === 'removed' || old.status === 'rejected'))) return send(res, 409, page('Already registered', dup));
         if (old) {
-          R("update users set name=?,pw=?,group_id=?,status='pending' where id=?", name, hashPw(pw), Number(g), old.id);
+          R("update users set name=?,pw=?,group_id=?,status='pending',requested_at=current_timestamp where id=?", name, hashPw(pw), Number(g), old.id);
           R('delete from sessions where user_id=?', old.id);
           log(old.id, 'account_requested_again', 'group ' + g);
         } else {
-          const id = Number(R('insert into users(name,email,pw,group_id) values(?,?,?,?)', name, e, hashPw(pw), Number(g)).lastInsertRowid);
+          const id = Number(R('insert into users(name,email,pw,group_id,requested_at) values(?,?,?,?,current_timestamp)', name, e, hashPw(pw), Number(g)).lastInsertRowid);
           log(id, 'account_requested', 'group ' + g);
         }
         return send(res, 200, page('Request sent', '<h1>Request sent</h1><p>A group administrator will review it. You can log in once approved.</p>'));
@@ -103,7 +103,11 @@ function createApp(db) {
         if (!me) return go(res, '/login');
         if (me.role !== 'member') return go(res, '/admin');
         const g = Q('select name from groups where id=?', me.group_id);
-        return send(res, 200, page('Home', `${bar(me, '/home')}<h1>Welcome back</h1><p>${esc(g && g.name)}</p><h2>Coming up</h2>${upcoming(me.group_id, 3).map(evHtml).join('') || '<p>Nothing scheduled yet.</p>'}<h2>Announcements</h2>${latest(me.group_id, 3).map(anHtml).join('') || '<p>No announcements yet.</p>'}<a class="btn" href="/news">See all news</a><div class="item"><span class="t">OUR PHILOSOPHY</span><h2>By His Grace, Our Jobs, For His Glory</h2></div>`));
+        const nextService = upcoming(me.group_id, 1)[0];
+        const announcement = latest(me.group_id, 1)[0];
+        const serviceCard = nextService ? `<div class="feature-card"><span class="t">NEXT SERVICE</span><h2>${esc(nextService.title)}</h2><p>${esc(nextService.event_date)}${nextService.event_time ? ' at ' + esc(nextService.event_time) : ''}</p>${nextService.place ? `<p class="muted">${esc(nextService.place)}</p>` : ''}</div>` : '<div class="feature-card"><span class="t">NEXT SERVICE</span><p>Nothing scheduled yet.</p></div>';
+        const announcementCard = announcement ? `<div class="feature-card"><span class="t">LATEST ANNOUNCEMENT</span><h2>${esc(announcement.title)}</h2><p class="pre">${esc(announcement.body)}</p><p class="muted">${esc(String(announcement.created_at).slice(0, 10))}</p></div>` : '<div class="feature-card"><span class="t">LATEST ANNOUNCEMENT</span><p>No announcements yet.</p></div>';
+        return send(res, 200, page('Home', `${bar(me, '/home')}<h1>Welcome back, ${esc(me.name)}</h1><p>${esc(g && g.name)}</p>${serviceCard}${announcementCard}<div class="item"><span class="t">OUR PHILOSOPHY</span><h2>By His Grace, Our Jobs, For His Glory</h2></div><a class="btn" href="/news">See all group news</a>`));
       }
 
       if (p === '/check-in' || p === '/course' || p === '/profile') {
@@ -125,12 +129,13 @@ function createApp(db) {
           const g = Q('select name from groups where id=?', me.group_id);
           const t = tabs(p, [['/admin', 'Requests'], ['/admin/attendance', 'Attendance'], ['/admin/news', 'Announcements'], ['/admin/schedule', 'Schedule'], ['/admin/members', 'Members']]);
           if (p === '/admin/members') {
-            const rows = A("select id,name,email from users where group_id=? and status='approved' and role='member' order by name", me.group_id);
-            return send(res, 200, page('Members', `${bar(me)}<h1>Members</h1><p>${esc(g.name)}</p>${t}${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}<br>${esc(r.email)}</span><a class="btn pad" href="/admin/remove?id=${r.id}">Remove</a></div>`).join('') || '<p>No members yet.</p>'}`));
+            const rows = A("select id,name,email,status,joined_at from users where group_id=? and status='approved' and role='member' order by name", me.group_id);
+            return send(res, 200, page('Members', `${bar(me)}<h1>Members</h1><p>${esc(g.name)}</p>${t}${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}<br>${esc(r.email)}<br><span class="muted">Joined ${esc(r.joined_at || 'date unavailable')} · ${esc(r.status)}</span></span><a class="btn pad" href="/admin/remove?id=${r.id}">Remove</a></div>`).join('') || '<p>No members yet.</p>'}`));
           }
-          const rows = A("select id,name,email from users where group_id=? and status='pending' and role='member'", me.group_id);
+          const rows = A("select id,name,email,requested_at from users where group_id=? and status='pending' and role='member' order by requested_at,id", me.group_id);
+          const approvedCount = Q("select count(*) n from users where group_id=? and status='approved' and role='member'", me.group_id).n;
           const btn = (id, d, tx) => post1('/admin/decide', { id, decision: d }, tx, d === 'reject' ? 'ghost' : '');
-          return send(res, 200, page('Requests', `${bar(me)}<h1>Pending requests</h1><p>${esc(g.name)}</p>${t}${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}<br>${esc(r.email)}</span><span class="row2">${btn(r.id, 'approve', 'Approve')}${btn(r.id, 'reject', 'Reject')}</span></div>`).join('') || '<p>No pending requests.</p>'}`));
+          return send(res, 200, page('Requests', `${bar(me)}<h1>Pending requests</h1><p>${esc(g.name)}</p><p class="muted">${approvedCount} approved member${approvedCount === 1 ? '' : 's'}</p>${t}${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}<br>${esc(r.email)}<br><span class="muted">Requested ${esc(r.requested_at || 'date unavailable')}</span></span><span class="row2">${btn(r.id, 'approve', 'Approve')}${btn(r.id, 'reject', 'Reject')}</span></div>`).join('') || '<p>No pending requests.</p>'}`));
         }
         if (me.role === 'main_admin' && p === '/admin') {
           const rows = A("select g.name, (select count(*) from users where group_id=g.id and role='member' and status='approved') a, (select count(*) from users where group_id=g.id and status='pending') p, (select count(*) from news where group_id=g.id) n from groups g");
@@ -144,7 +149,7 @@ function createApp(db) {
         if (!me || me.role !== 'group_admin') return deny(res);
         const st = form.decision === 'approve' ? 'approved' : form.decision === 'reject' ? 'rejected' : null;
         const id = /^\d+$/.test(form.id || '') ? Number(form.id) : -1;
-        const r = st && R("update users set status=? where id=? and group_id=? and role='member' and status='pending'", st, id, me.group_id);
+        const r = st && R("update users set status=?,joined_at=case when ?='approved' then current_timestamp else joined_at end where id=? and group_id=? and role='member' and status='pending'", st, st, id, me.group_id);
         if (!r || !r.changes) return send(res, 404, page('Not found', '<p>Request not found.</p>'));
         log(me.id, 'request_' + st, 'user ' + id);
         return go(res, '/admin');

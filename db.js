@@ -18,6 +18,12 @@ function openDb(file) {
     create table if not exists news(id integer primary key, group_id integer not null, kind text, title text, body text, place text, event_date text, event_time text, created_by integer, created_at text default current_timestamp, updated_at text);
     create trigger if not exists audit_no_update before update on audit begin select raise(abort, 'audit log is append-only'); end;
     create trigger if not exists audit_no_delete before delete on audit begin select raise(abort, 'audit log is append-only'); end;`);
+  if (!db.prepare('pragma table_info(users)').all().some(column => column.name === 'requested_at')) {
+    db.exec('alter table users add column requested_at text');
+  }
+  if (!db.prepare('pragma table_info(users)').all().some(column => column.name === 'joined_at')) {
+    db.exec('alter table users add column joined_at text');
+  }
   return db;
 }
 
