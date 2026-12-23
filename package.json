@@ -1,3 +1,1 @@
-{ "name": "member-portal", "version": "0.1.0", "private": true,
-  "scripts": { "start": "node server.js", "test": "node --test", "test:security": "node --test --test-reporter=spec server.test.js" },
-  "engines": { "node": ">=22" } }
+{"name":"member-portal","version":"0.1.0","private":true,"scripts":{"start":"node server.js","test":"node --test","test:security":"node --test --test-reporter=spec server.test.js"},"engines":{"node":">=22"},"dependencies":{"qrcode":"^1.5.4"}}

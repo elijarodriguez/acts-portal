@@ -15,6 +15,8 @@ const checkPw = (password, stored) => {
   );
 };
 
+const randomToken = () => crypto.randomBytes(32).toString('hex');
+
 function createAuth(db, query) {
   const failedLogins = new Map();
 
@@ -61,4 +63,4 @@ function createAuth(db, query) {
   return { currentUser, csrfToken, validCsrf, loginFailure, clearLoginFailures, createSession, removeSession };
 }
 
-module.exports = { sha, hashPw, checkPw, createAuth };
+module.exports = { sha, hashPw, checkPw, randomToken, createAuth };

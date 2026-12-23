@@ -10,6 +10,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Install dependencies
+        run: npm ci
       - name: Check JavaScript syntax
         run: node --check server.js && node --check auth.js && node --check db.js && node --check views.js && node --check server.test.js
       - name: Run security and authorization tests
