@@ -88,16 +88,20 @@ test('a group admin sees only own members and can remove one', async () => {
   assert.ok(db.prepare("select count(*) n from audit where action='member_removed'").get().n >= 1);
 });
 
-test('only the main admin can add a group admin', async () => {
+test('only the main admin can promote an approved member to group admin', async () => {
   const main = await login('main@example.local'), a2 = await login('admin2@example.local');
   const g2 = db.prepare("select id from groups where name='Group 2'").get().id;
-  const body = { name: 'New Admin', email: 'newadmin@example.local', password: 'admin-pass-12345', group: String(g2) };
+  await call('/request', { body: { name: 'Promotable Member', email: 'promote@example.local', password: 'member-pass-1234', group: String(g2) } });
+  const memberId = uid('promote@example.local');
+  await call('/admin/decide', { cookie: a2.cookie, body: { id: String(memberId), decision: 'approve' } });
+  const body = { member: String(memberId) };
   assert.equal((await call('/admin/add-admin', { cookie: a2.cookie, body })).status, 403);
   assert.equal((await call('/admin/add-admin', { cookie: main.cookie, body })).status, 303);
-  const n = await login('newadmin@example.local', 'admin-pass-12345');
-  assert.equal(n.r.status, 303);
-  assert.match(await (await call('/admin', { cookie: n.cookie })).text(), /Pending requests/);
-  assert.equal((await call('/admin/add-admin', { cookie: main.cookie, body })).status, 409);
+  const promoted = db.prepare('select role,group_id from users where id=?').get(memberId);
+  assert.equal(promoted.role, 'group_admin');
+  assert.equal(promoted.group_id, g2);
+  assert.equal((await login('promote@example.local', 'member-pass-1234')).r.status, 303);
+  assert.ok(db.prepare("select count(*) n from audit where action='group_admin_added' and detail like ?").get(`%user ${memberId}%`).n >= 1);
 });
 
 const gid = n => db.prepare('select id from groups where name=?').get(n).id;
