@@ -10,18 +10,26 @@ const hashPw = password => {
 
 function openDb(file) {
   const db = new DatabaseSync(file);
+  db.exec('pragma foreign_keys = on');
   db.exec(`
     create table if not exists groups(id integer primary key, name text unique);
     create table if not exists users(id integer primary key, name text, email text unique, pw text, group_id integer, role text default 'member', status text default 'pending');
     create table if not exists sessions(token text primary key, user_id integer, expires integer);
     create table if not exists audit(id integer primary key, at text default current_timestamp, user_id integer, action text, detail text);
     create table if not exists news(id integer primary key, group_id integer not null, kind text, title text, body text, place text, event_date text, event_time text, created_by integer, created_at text default current_timestamp, updated_at text);
+    create table if not exists services(id integer primary key, group_id integer not null references groups(id), name text not null, service_date text not null, service_time text, venue text, status text not null default 'scheduled' check(status in ('scheduled','completed','cancelled')), created_by integer not null references users(id), created_at text default current_timestamp);
+    create table if not exists attendance(id integer primary key, service_id integer not null references services(id), member_id integer not null references users(id), status text not null default 'present' check(status in ('present','absent')), source text not null default 'qr' check(source in ('qr','manual')), checked_in_at text, manual_reason text, changed_by integer references users(id), created_at text default current_timestamp, updated_at text, unique(service_id, member_id));
+    create table if not exists qr_tokens(id integer primary key, service_id integer not null references services(id), token_hash text not null unique, created_at integer not null, expires_at integer not null, used_at integer, revoked_at integer);
     create index if not exists users_group_status_idx on users(group_id, status);
     create index if not exists news_group_kind_date_idx on news(group_id, kind, event_date);
     create index if not exists sessions_expires_idx on sessions(expires);
     create index if not exists audit_id_idx on audit(id);
     create trigger if not exists audit_no_update before update on audit begin select raise(abort, 'audit log is append-only'); end;
-    create trigger if not exists audit_no_delete before delete on audit begin select raise(abort, 'audit log is append-only'); end;`);
+    create trigger if not exists audit_no_delete before delete on audit begin select raise(abort, 'audit log is append-only'); end;
+    create index if not exists services_group_date_idx on services(group_id, service_date, service_time);
+    create index if not exists attendance_service_idx on attendance(service_id, status);
+    create index if not exists attendance_member_idx on attendance(member_id, created_at);
+    create index if not exists qr_tokens_service_expiry_idx on qr_tokens(service_id, expires_at);`);
   if (!db.prepare('pragma table_info(users)').all().some(column => column.name === 'requested_at')) {
     db.exec('alter table users add column requested_at text');
   }

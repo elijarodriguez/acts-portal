@@ -1,8 +1,9 @@
 'use strict';
 const http = require('http'), fs = require('fs');
+const QRCode = require('qrcode');
 const { esc, page, bar, tabs, post1 } = require('./views');
 const { openDb, seed } = require('./db');
-const { hashPw, checkPw, createAuth } = require('./auth');
+const { sha, hashPw, checkPw, randomToken, createAuth } = require('./auth');
 
 function createApp(db) {
   const Q = (s, ...a) => db.prepare(s).get(...a);
@@ -11,7 +12,7 @@ function createApp(db) {
   const auth = createAuth(db, Q);
   const log = (uid, a, d) => R('insert into audit(user_id,action,detail) values(?,?,?)', uid ?? null, a, d ?? '');
   const csrfField = token => `<input type="hidden" name="_csrf" value="${esc(token || '')}">`;
-  const send = (res, code, body, h = {}) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': "default-src 'self'", ...h }); res.end(body); };
+  const send = (res, code, body, h = {}) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': "default-src 'self'; img-src 'self' data:", ...h }); res.end(body); };
   const go = (res, to, h = {}) => send(res, 303, '', { Location: to, ...h });
   const readBody = req => new Promise((ok, no) => { let d = ''; req.on('data', c => { d += c; if (d.length > 10000) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(Object.fromEntries(new URLSearchParams(d)))); });
   const deny = res => send(res, 403, page('Not allowed', '<p>Not allowed.</p>'));
@@ -111,6 +112,39 @@ function createApp(db) {
         const serviceCard = nextService ? `<div class="feature-card"><span class="t">NEXT SERVICE</span><h2>${esc(nextService.title)}</h2><p>${esc(nextService.event_date)}${nextService.event_time ? ' at ' + esc(nextService.event_time) : ''}</p>${nextService.place ? `<p class="muted">${esc(nextService.place)}</p>` : ''}</div>` : '<div class="feature-card"><span class="t">NEXT SERVICE</span><p>Nothing scheduled yet.</p></div>';
         const announcementCard = announcement ? `<div class="feature-card"><span class="t">LATEST ANNOUNCEMENT</span><h2>${esc(announcement.title)}</h2><p class="pre">${esc(announcement.body)}</p><p class="muted">${esc(String(announcement.created_at).slice(0, 10))}</p></div>` : '<div class="feature-card"><span class="t">LATEST ANNOUNCEMENT</span><p>No announcements yet.</p></div>';
         return send(res, 200, page('Home', `${bar(me, '/home')}<h1>Welcome back, ${esc(me.name)}</h1><p>${esc(g && g.name)}</p>${serviceCard}${announcementCard}<div class="item"><span class="t">OUR PHILOSOPHY</span><h2>By His Grace, Our Jobs, For His Glory</h2></div><a class="btn" href="/news">See all group news</a>`));
+      }
+
+      if (p === '/check-in' && !post) {
+        if (!me) return go(res, '/login');
+        if (me.role !== 'member') return go(res, '/admin');
+        const records = A("select a.status,a.checked_in_at,s.name,s.service_date from attendance a join services s on s.id=a.service_id where a.member_id=? order by a.created_at desc limit 10", me.id);
+        const history = records.map(r => `<div class="card"><span>${esc(r.name)}<br>${esc(r.service_date)}<br><span class="muted">${esc(r.status)}${r.checked_in_at ? ' · ' + esc(r.checked_in_at) : ''}</span></span></div>`).join('') || '<p>No attendance records yet.</p>';
+        const serviceId = /^\d+$/.test(u0.searchParams.get('service') || '') ? Number(u0.searchParams.get('service')) : -1;
+        const token = u0.searchParams.get('token') || '';
+        if (serviceId < 0 || !/^[a-f0-9]{64}$/.test(token)) return send(res, 200, page('Check in', `${bar(me, '/check-in')}<h1>Check in</h1><p>Check-in is optional and is not required to take the course.</p><div class="item"><span class="t">SCAN A SERVICE CODE</span><p>Scan the QR code displayed by your group administrator to check in.</p></div><h2>Recent attendance</h2>${history}`));
+        const tokenHash = sha(token), now = Date.now();
+        const service = Q("select s.id,s.name,s.service_date,s.service_time,s.venue from services s join qr_tokens q on q.service_id=s.id where s.id=? and s.group_id=? and q.token_hash=? and q.revoked_at is null and q.expires_at>?", serviceId, me.group_id, tokenHash, now);
+        if (!service) return send(res, 400, page('Invalid check-in code', `${bar(me, '/check-in')}<h1>Invalid check-in code</h1><p>This code is expired, revoked, or not for your group.</p><p><a href="/check-in">Back to check in</a></p>`));
+        const existing = Q('select id from attendance where service_id=? and member_id=?', service.id, me.id);
+        if (existing) return send(res, 200, page('Already checked in', `${bar(me, '/check-in')}<h1>Already checked in</h1><p>You already checked in for ${esc(service.name)}.</p><p><a href="/check-in">View attendance</a></p>`));
+        return send(res, 200, page('Confirm check in', `${bar(me, '/check-in')}<h1>Confirm check in</h1><div class="item"><span class="t">${esc(service.name)}</span><p>${esc(service.service_date)}${service.service_time ? ' at ' + esc(service.service_time) : ''}</p>${service.venue ? `<p class="muted">${esc(service.venue)}</p>` : ''}</div><form method="post" action="/check-in">${csrfField(me.csrf_token)}<input type="hidden" name="service" value="${service.id}"><input type="hidden" name="token" value="${esc(token)}"><button>Confirm check in</button></form><p><a href="/check-in">Cancel</a></p>`));
+      }
+
+      if (p === '/check-in' && post) {
+        if (!me) return go(res, '/login');
+        if (me.role !== 'member') return deny(res);
+        const serviceId = /^\d+$/.test(form.service || '') ? Number(form.service) : -1;
+        const token = form.token || '', now = Date.now();
+        const service = Q("select s.id,s.name from services s join qr_tokens q on q.service_id=s.id where s.id=? and s.group_id=? and q.token_hash=? and q.revoked_at is null and q.expires_at>?", serviceId, me.group_id, sha(token), now);
+        if (!service) return send(res, 400, page('Invalid check-in code', `${bar(me, '/check-in')}<h1>Invalid check-in code</h1><p>This code is expired, revoked, or not for your group.</p><p><a href="/check-in">Back to check in</a></p>`));
+        try {
+          R("insert into attendance(service_id,member_id,status,source,checked_in_at) values(?,?, 'present','qr',current_timestamp)", service.id, me.id);
+        } catch (error) {
+          if (!String(error.message).includes('UNIQUE')) throw error;
+          return send(res, 200, page('Already checked in', `${bar(me, '/check-in')}<h1>Already checked in</h1><p>You already checked in for ${esc(service.name)}.</p><p><a href="/check-in">View attendance</a></p>`));
+        }
+        log(me.id, 'attendance_checked_in', `service ${service.id}`);
+        return go(res, '/check-in');
       }
 
       if (p === '/check-in' || p === '/course' || p === '/profile') {
@@ -218,6 +252,15 @@ function createApp(db) {
         const row = x => `<div class="card"><span>${esc(x.title)}<br><span class="muted">${x.kind === 'event' ? esc(x.event_date) + (x.event_date < today() ? ' (past)' : '') : esc(String(x.created_at).slice(0, 10))}</span></span><a class="btn pad" href="/admin/news/edit?id=${x.id}">Edit</a></div>`;
         return send(res, 200, page('News', `${bar(me)}<h1>News</h1><p>${esc(g.name)}</p>${t}${msg ? `<p><strong>${msg}</strong></p>` : ''}<h2>Post an announcement</h2><form method="post" action="/admin/news/add"><input type="hidden" name="kind" value="announcement"><label>Title<input name="title" required maxlength="120"></label><label>Message<textarea name="body" required maxlength="2000"></textarea></label><button>Post</button></form><h2>Add to the schedule</h2><form method="post" action="/admin/news/add"><input type="hidden" name="kind" value="event"><label>Title<input name="title" required maxlength="120"></label><label>Date<input name="date" type="date" required></label><label>Time<input name="time" type="time"></label><label>Place<input name="place" maxlength="120"></label><label>Notes<textarea name="body" maxlength="1000"></textarea></label><button>Add</button></form><h2>Announcements</h2>${ans.map(row).join('') || '<p>None yet.</p>'}<h2>Schedule</h2>${evs.map(row).join('') || '<p>None yet.</p>'}`));
       }
+      if (p === '/admin/attendance' && !post) {
+        if (!me) return go(res, '/login');
+        if (me.role !== 'group_admin') return deny(res);
+        const g = Q('select name from groups where id=?', me.group_id);
+        const t = tabs(p, [['/admin', 'Requests'], ['/admin/attendance', 'Attendance'], ['/admin/news', 'Announcements'], ['/admin/schedule', 'Schedule'], ['/admin/members', 'Members']]);
+        const services = A("select id,name,service_date,service_time,venue,status from services where group_id=? order by service_date desc,service_time desc", me.group_id);
+        const serviceRows = services.map(s => `<div class="card"><span><strong>${esc(s.name)}</strong><br>${esc(s.service_date)}${s.service_time ? ' at ' + esc(s.service_time) : ''}${s.venue ? `<br><span class="muted">${esc(s.venue)}</span>` : ''}<br><span class="muted">${esc(s.status)}</span></span><span class="row2">${post1('/admin/services/qr', { id: s.id }, 'Generate check-in code', '', me.csrf_token)}</span></div>`).join('');
+        return send(res, 200, page('Attendance', `${bar(me)}<h1>Attendance</h1><p>${esc(g.name)}</p>${t}<h2>Create a service</h2><form method="post" action="/admin/services/add"><label>Service name<input name="name" required maxlength="120"></label><label>Date<input name="date" type="date" required></label><label>Time<input name="time" type="time"></label><label>Venue<input name="venue" maxlength="160"></label><button>Create service</button></form><h2>Services</h2>${serviceRows || '<p>No services created yet.</p>'}`));
+      }
       if ((p === '/admin/attendance' || p === '/admin/schedule') && !post) {
         if (!me) return go(res, '/login');
         if (me.role !== 'group_admin') return deny(res);
@@ -226,6 +269,33 @@ function createApp(db) {
         const title = p === '/admin/attendance' ? 'Attendance' : 'Schedule';
         const text = p === '/admin/attendance' ? 'Service creation, QR check-in, and attendance management will be added in Phase 2.' : 'Schedule management is currently available through the Announcements area and will be separated in a later step.';
         return send(res, 200, page(title, `${bar(me)}<h1>${title}</h1><p>${esc(g.name)}</p>${t}<div class="item"><span class="t">PHASE 1</span><p>${text}</p></div>`));
+      }
+      if (p === '/admin/services/add' && post) {
+        if (!me || me.role !== 'group_admin') return deny(res);
+        const name = (form.name || '').trim(), date = form.date || '', time = form.time || '', venue = (form.venue || '').trim();
+        const errors = [];
+        if (!name || name.length > 120) errors.push('Please enter a service name (up to 120 characters).');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date))) errors.push('Please choose a valid date.');
+        if (time && !/^\d{2}:\d{2}$/.test(time)) errors.push('Please enter a valid time.');
+        if (venue.length > 160) errors.push('The venue is too long.');
+        if (errors.length) return send(res, 400, page('Check service details', `<h1>Please fix this</h1>${errors.map(error => `<p>${esc(error)}</p>`).join('')}<p><a href="/admin/attendance">Back</a></p>`));
+        const id = Number(R('insert into services(group_id,name,service_date,service_time,venue,created_by) values(?,?,?,?,?,?)', me.group_id, name, date, time || null, venue || null, me.id).lastInsertRowid);
+        log(me.id, 'service_created', `service ${id} group ${me.group_id}`);
+        return go(res, '/admin/attendance');
+      }
+      if (p === '/admin/services/qr' && post) {
+        if (!me || me.role !== 'group_admin') return deny(res);
+        const id = /^\d+$/.test(form.id || '') ? Number(form.id) : -1;
+        const service = Q('select id,name,group_id from services where id=? and group_id=?', id, me.group_id);
+        if (!service) return send(res, 404, page('Service not found', '<p>Service not found.</p>'));
+        const token = randomToken(), now = Date.now(), expires = now + 30 * 60 * 1000;
+        R('update qr_tokens set revoked_at=? where service_id=? and revoked_at is null and expires_at>?', now, id, now);
+        R('insert into qr_tokens(service_id,token_hash,created_at,expires_at) values(?,?,?,?)', id, sha(token), now, expires);
+        log(me.id, 'qr_token_created', `service ${id}`);
+        const publicOrigin = process.env.PUBLIC_URL || `http://${req.headers.host}`;
+        const checkInUrl = `${publicOrigin}/check-in?service=${id}&token=${token}`;
+        const qrImage = await QRCode.toDataURL(checkInUrl, { errorCorrectionLevel: 'M', margin: 2, width: 320 });
+        return send(res, 200, page('Check-in code', `${bar(me)}<h1>Check-in code</h1><p>${esc(service.name)}</p><div class="item qr-card"><span class="t">VALID FOR 30 MINUTES</span><img class="qr" src="${qrImage}" alt="Check-in QR code for ${esc(service.name)}"><p class="muted">Members can scan this code from the Check in page. The code expires automatically after 30 minutes.</p></div><a class="btn" href="/admin/attendance">Back to attendance</a>`));
       }
       if (p === '/admin/news/add' && post) {
         if (!me || me.role !== 'group_admin') return deny(res);
