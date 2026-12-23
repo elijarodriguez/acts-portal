@@ -24,6 +24,22 @@ function createAuth(db, query) {
     return query("select u.* from sessions s join users u on u.id=s.user_id where s.token=? and s.expires>? and u.status='approved'", sha(match[1]), Date.now());
   };
 
+  const csrfToken = request => {
+    const match = /(?:^|; )sid=([a-f0-9]{64})/.exec(request.headers.cookie || '');
+    if (!match) return null;
+    const session = query('select csrf_token from sessions where token=? and expires>?', sha(match[1]), Date.now());
+    if (!session) return null;
+    if (session.csrf_token) return session.csrf_token;
+    const token = crypto.randomBytes(32).toString('hex');
+    db.prepare('update sessions set csrf_token=? where token=?').run(token, sha(match[1]));
+    return token;
+  };
+
+  const validCsrf = (request, submitted) => {
+    const expected = csrfToken(request);
+    return Boolean(expected && submitted && expected.length === submitted.length && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(submitted)));
+  };
+
   const loginFailure = key => {
     const failure = failedLogins.get(key) || { n: 0, until: 0 };
     if (failure.until > Date.now()) return { limited: true, failure };
@@ -36,12 +52,13 @@ function createAuth(db, query) {
   const clearLoginFailures = key => failedLogins.delete(key);
   const createSession = userId => {
     const token = crypto.randomBytes(32).toString('hex');
-    db.prepare('insert into sessions values(?,?,?)').run(sha(token), userId, Date.now() + 8 * 3600e3);
-    return token;
+    const csrf = crypto.randomBytes(32).toString('hex');
+    db.prepare('insert into sessions(token,user_id,expires,csrf_token) values(?,?,?,?)').run(sha(token), userId, Date.now() + 8 * 3600e3, csrf);
+    return { token, csrf };
   };
   const removeSession = token => db.prepare('delete from sessions where token=?').run(sha(token));
 
-  return { currentUser, loginFailure, clearLoginFailures, createSession, removeSession };
+  return { currentUser, csrfToken, validCsrf, loginFailure, clearLoginFailures, createSession, removeSession };
 }
 
 module.exports = { sha, hashPw, checkPw, createAuth };

@@ -6,7 +6,7 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 
 ### Requirement decisions
 
-- [ ] Confirm whether registration accepts email only or phone/email.
+- [x] Confirm whether registration accepts email only or phone/email. Email only.
 - [ ] Confirm official names and details of all 15 groups.
 - [ ] Confirm the main administrator and group administrators.
 - [ ] Confirm the administrator two-factor authentication method.
@@ -23,7 +23,7 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 - [ ] Add database foreign keys and validation constraints.
 - [ ] Add expired-session cleanup.
 - [ ] Improve login rate limiting.
-- [ ] Establish safe database migration conventions.
+- [x] Establish safe database migration conventions.
 - [ ] Expand authorization and security tests.
 
 ## Phase 1 — Member and group-admin baseline
@@ -32,9 +32,9 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 
 - [x] Add Home, Check in, Course, Profile, and About navigation.
 - [x] Preserve responsive bottom navigation on mobile.
-- [ ] Confirm desktop layout behavior.
+- [x] Confirm desktop layout behavior.
 - [x] Match the mockup colors, spacing, cards, typography, and navigation.
-- [ ] Correct visible character-encoding issues.
+- [x] Correct visible character-encoding issues.
 
 ### Member home
 
@@ -48,14 +48,14 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 ### Member profile
 
 - [x] Add the Profile page.
-- [ ] Confirm whether profile data is read-only or editable.
+- [x] Confirm whether profile data is read-only or editable. Profile data is read-only.
 - [x] Display only approved member information.
-- [ ] Reserve the certificate area for Phase 4.
+- [x] Reserve the certificate area for Phase 4.
 
 ### Group-admin navigation
 
 - [x] Add Requests, Attendance, Announcements, Schedule, and Members navigation.
-- [ ] Add responsive behavior for smaller screens.
+- [x] Add responsive behavior for smaller screens.
 - [x] Keep all admin queries filtered by assigned group.
 
 ### Requests
@@ -77,20 +77,20 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 
 ### Schedule and announcements
 
-- [ ] Decide whether schedule entries and attendance-enabled services are separate concepts.
+- [x] Decide whether schedule entries and attendance-enabled services are separate concepts. They are separate concepts.
 - [x] Keep current schedule behavior working.
 - [x] Ensure Home selects the correct upcoming schedule entry.
-- [ ] Confirm timezone behavior.
+- [x] Confirm timezone behavior. Current default is Saudi Arabia time (`Asia/Riyadh`).
 - [x] Keep announcements group-scoped for create, edit, and delete.
-- [ ] Match the announcement layout to the mockups.
-- [ ] Decide whether deleted content is soft-deleted or permanently deleted.
+- [x] Match the announcement layout to the mockups.
+- [ ] Decide whether deleted content is soft-deleted or permanently deleted. Pending explicit confirmation.
 
 ### Audit and security
 
-- [ ] Add a main-admin audit-log page.
-- [ ] Show actor, action, target/detail, and timestamp.
+- [x] Add a main-admin audit-log page.
+- [x] Show actor, action, target/detail, and timestamp.
 - [x] Keep audit records append-only.
-- [ ] Add CSRF tokens to every state-changing form.
+- [x] Add CSRF tokens to every state-changing form.
 - [ ] Add authorization tests for every admin route.
 - [ ] Add indexes for group/status/news queries.
 
@@ -104,8 +104,8 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 - [ ] Removal immediately blocks access.
 - [ ] Audit actions are recorded and viewable by the main administrator.
 - [ ] CSRF and authorization tests pass.
-- [ ] No existing working feature was removed.
-- [ ] Existing data remains usable after migrations.
+- [x] No existing working feature was removed.
+- [x] Existing data remains usable after migrations.
 
 ## Phase 2 — Attendance and QR check-in
 
@@ -186,9 +186,9 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 
 ## Current recommended next task
 
-- [ ] Approve the Phase 1 scope.
-- [ ] Confirm the registration contact method.
-- [ ] Confirm whether schedule entries and attendance services are separate.
+- [x] Approve the Phase 1 scope.
+- [x] Confirm the registration contact method.
+- [x] Confirm whether schedule entries and attendance services are separate.
 - [ ] Confirm the deletion policy for announcements and schedules.
-- [ ] Begin Phase 1 with navigation and baseline member/admin screens.
+- [x] Begin Phase 1 with navigation and baseline member/admin screens.
 

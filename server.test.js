@@ -1,9 +1,18 @@
 const test = require('node:test'), assert = require('node:assert');
 const { openDb, seed, createApp } = require('./server');
+const { sha } = require('./auth');
 let srv, base, db;
 test.before(async () => { db = openDb(':memory:'); seed(db); srv = createApp(db); await new Promise(r => srv.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + srv.address().port; });
 test.after(() => srv.close());
-const call = (path, { body, cookie } = {}) => fetch(base + path, { method: body ? 'POST' : 'GET', redirect: 'manual', headers: { ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}), ...(cookie ? { Cookie: cookie } : {}) }, body: body ? new URLSearchParams(body).toString() : undefined });
+const call = (path, { body, cookie, csrf = true } = {}) => {
+  const values = body && { ...body };
+  if (values && cookie && csrf) {
+    const sid = cookie.split('=')[1];
+    const session = db.prepare('select csrf_token from sessions where token=?').get(sha(sid));
+    if (session && session.csrf_token) values._csrf = session.csrf_token;
+  }
+  return fetch(base + path, { method: body ? 'POST' : 'GET', redirect: 'manual', headers: { ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}), ...(cookie ? { Cookie: cookie } : {}) }, body: values ? new URLSearchParams(values).toString() : undefined });
+};
 const login = async (email, password = 'Local-pass-123') => { const r = await call('/login', { body: { email, password } }); const c = r.headers.get('set-cookie'); return { r, cookie: c && c.split(';')[0] }; };
 const status = email => db.prepare('select status from users where email=?').get(email).status;
 const uid = email => db.prepare('select id from users where email=?').get(email).id;
@@ -164,4 +173,18 @@ test('the About page needs a login and shows the client wording', async () => {
   const m = await login('n1@example.local', 'member-pass-1234');
   const txt = await (await call('/about', { cookie: m.cookie })).text();
   assert.match(txt, /Core values/); assert.match(txt, /By His Grace/); assert.match(txt, /class="nav"/);
+});
+
+test('authenticated state-changing requests require a valid CSRF token', async () => {
+  const a1 = await login('admin1@example.local');
+  const body = { id: String(uid('n1@example.local')), decision: 'approve' };
+  assert.equal((await call('/admin/decide', { cookie: a1.cookie, body, csrf: false })).status, 403);
+  assert.equal((await call('/admin/decide', { cookie: a1.cookie, body: { ...body, _csrf: 'invalid' }, csrf: false })).status, 403);
+});
+
+test('main admin can view the audit log, but members cannot', async () => {
+  const main = await login('main@example.local');
+  const memberCookie = (await login('n1@example.local', 'member-pass-1234')).cookie;
+  assert.equal((await call('/admin/audit', { cookie: main.cookie })).status, 200);
+  assert.equal((await call('/admin/audit', { cookie: memberCookie })).status, 403);
 });

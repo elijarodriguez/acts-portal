@@ -24,6 +24,9 @@ function openDb(file) {
   if (!db.prepare('pragma table_info(users)').all().some(column => column.name === 'joined_at')) {
     db.exec('alter table users add column joined_at text');
   }
+  if (!db.prepare('pragma table_info(sessions)').all().some(column => column.name === 'csrf_token')) {
+    db.exec('alter table sessions add column csrf_token text');
+  }
   return db;
 }
 

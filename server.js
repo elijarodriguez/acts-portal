@@ -10,6 +10,7 @@ function createApp(db) {
   const R = (s, ...a) => db.prepare(s).run(...a);
   const auth = createAuth(db, Q);
   const log = (uid, a, d) => R('insert into audit(user_id,action,detail) values(?,?,?)', uid ?? null, a, d ?? '');
+  const csrfField = token => `<input type="hidden" name="_csrf" value="${esc(token || '')}">`;
   const send = (res, code, body, h = {}) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': "default-src 'self'", ...h }); res.end(body); };
   const go = (res, to, h = {}) => send(res, 303, '', { Location: to, ...h });
   const readBody = req => new Promise((ok, no) => { let d = ''; req.on('data', c => { d += c; if (d.length > 10000) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(Object.fromEntries(new URLSearchParams(d)))); });
@@ -50,6 +51,8 @@ function createApp(db) {
       if (p === '/acts_logo.png') { res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' }); return res.end(fs.readFileSync('acts_logo.png')); }
       if (post) { const o = req.headers.origin; if (o && new URL(o).host !== req.headers.host) return deny(res); }
       const me = auth.currentUser(req), form = post ? await readBody(req) : {};
+      if (me) me.csrf_token = auth.csrfToken(req);
+      if (post && me && !auth.validCsrf(req, form._csrf)) return deny(res);
 
       if (p === '/') return go(res, me ? (me.role === 'member' ? '/home' : '/admin') : '/login');
 
@@ -88,9 +91,9 @@ function createApp(db) {
         if (u.status === 'pending') return send(res, 403, page('Waiting', '<p>Your account is waiting for approval.</p>'));
         if (u.status !== 'approved') return send(res, 403, page('Not active', '<p>This account is not active. Please contact your group admin.</p>'));
         auth.clearLoginFailures(key);
-        const t = auth.createSession(u.id);
+        const session = auth.createSession(u.id);
         log(u.id, 'login', '');
-        return go(res, '/', { 'Set-Cookie': `sid=${t}; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800${process.env.NODE_ENV === 'production' ? '; Secure' : ''}` });
+        return go(res, '/', { 'Set-Cookie': `sid=${session.token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800${process.env.NODE_ENV === 'production' ? '; Secure' : ''}` });
       }
       if (p === '/logout' && post) {
         const m = /(?:^|; )sid=([a-f0-9]{64})/.exec(req.headers.cookie || '');
@@ -134,16 +137,22 @@ function createApp(db) {
           }
           const rows = A("select id,name,email,requested_at from users where group_id=? and status='pending' and role='member' order by requested_at,id", me.group_id);
           const approvedCount = Q("select count(*) n from users where group_id=? and status='approved' and role='member'", me.group_id).n;
-          const btn = (id, d, tx) => post1('/admin/decide', { id, decision: d }, tx, d === 'reject' ? 'ghost' : '');
+          const btn = (id, d, tx) => post1('/admin/decide', { id, decision: d }, tx, d === 'reject' ? 'ghost' : '', me.csrf_token);
           return send(res, 200, page('Requests', `${bar(me)}<h1>Pending requests</h1><p>${esc(g.name)}</p><p class="muted">${approvedCount} approved member${approvedCount === 1 ? '' : 's'}</p>${t}${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}<br>${esc(r.email)}<br><span class="muted">Requested ${esc(r.requested_at || 'date unavailable')}</span></span><span class="row2">${btn(r.id, 'approve', 'Approve')}${btn(r.id, 'reject', 'Reject')}</span></div>`).join('') || '<p>No pending requests.</p>'}`));
         }
         if (me.role === 'main_admin' && p === '/admin') {
           const rows = A("select g.name, (select count(*) from users where group_id=g.id and role='member' and status='approved') a, (select count(*) from users where group_id=g.id and status='pending') p, (select count(*) from news where group_id=g.id) n from groups g");
           const admins = A("select u.name,u.email,g.name gname from users u join groups g on g.id=u.group_id where u.role='group_admin' and u.status='approved' order by g.name,u.name");
           const opts = A('select * from groups').map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
-          return send(res, 200, page('All groups', `${bar(me)}<h1>All groups</h1>${tabs('/admin', [['/admin', 'Overview']])}${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}</span><span>${r.a} members, ${r.p} waiting, ${r.n} posts</span></div>`).join('')}<h2>Group admins</h2>${admins.map(a => `<div class="card"><span>${esc(a.name)}<br>${esc(a.email)}</span><span>${esc(a.gname)}</span></div>`).join('')}<h2>Add a group admin</h2><form method="post" action="/admin/add-admin"><label>Full name<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="200"></label><label>Password (12 or more characters)<input name="password" type="password" minlength="12" required></label><label>Group<select name="group" required>${opts}</select></label><button>Add group admin</button></form>`));
+          return send(res, 200, page('All groups', `${bar(me)}<h1>All groups</h1>${tabs('/admin', [['/admin', 'Overview'], ['/admin/audit', 'Audit log']])}${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}</span><span>${r.a} members, ${r.p} waiting, ${r.n} posts</span></div>`).join('')}<h2>Group admins</h2>${admins.map(a => `<div class="card"><span>${esc(a.name)}<br>${esc(a.email)}</span><span>${esc(a.gname)}</span></div>`).join('')}<h2>Add a group admin</h2><form method="post" action="/admin/add-admin"><label>Full name<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="200"></label><label>Password (12 or more characters)<input name="password" type="password" minlength="12" required></label><label>Group<select name="group" required>${opts}</select></label><button>Add group admin</button></form>`));
         }
         return deny(res);
+      }
+      if (p === '/admin/audit' && !post) {
+        if (!me) return go(res, '/login');
+        if (me.role !== 'main_admin') return deny(res);
+        const entries = A("select a.at,a.action,a.detail,u.name actor from audit a left join users u on u.id=a.user_id order by a.id desc limit 100");
+        return send(res, 200, page('Audit log', `${bar(me)}<h1>Audit log</h1>${tabs('/admin/audit', [['/admin', 'Overview'], ['/admin/audit', 'Audit log']])}${entries.map(a => `<div class="item"><span class="t">${esc(a.action)}</span><p>${esc(a.detail)}</p><p class="muted">${esc(a.actor || 'System')} · ${esc(a.at)}</p></div>`).join('') || '<p>No audit events yet.</p>'}`));
       }
       if (p === '/admin/decide' && post) {
         if (!me || me.role !== 'group_admin') return deny(res);
@@ -159,7 +168,7 @@ function createApp(db) {
         const q = u0.searchParams.get('id') || '', id = /^\d+$/.test(q) ? Number(q) : -1;
         const m = Q("select id,name from users where id=? and group_id=? and role='member' and status='approved'", id, me.group_id);
         if (!m) return send(res, 404, page('Not found', '<p>Member not found.</p>'));
-        return send(res, 200, page('Remove member', `${bar(me)}<h1>Remove ${esc(m.name)}?</h1><p>This ends their access right away. They will no longer be able to log in.</p>${post1('/admin/remove', { id: m.id }, 'Remove member')}<a class="btn" href="/admin/members">Cancel</a>`));
+        return send(res, 200, page('Remove member', `${bar(me)}<h1>Remove ${esc(m.name)}?</h1><p>This ends their access right away. They will no longer be able to log in.</p>${post1('/admin/remove', { id: m.id }, 'Remove member', '', me.csrf_token)}<a class="btn" href="/admin/members">Cancel</a>`));
       }
       if (p === '/admin/remove' && post) {
         if (!me || me.role !== 'group_admin') return deny(res);
