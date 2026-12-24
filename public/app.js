@@ -67,7 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.body.append(confirmDialog);
   let pendingForm;
   confirmDialog.querySelector('[data-confirm-cancel]').addEventListener('click', () => confirmDialog.close());
-  confirmDialog.querySelector('[data-confirm-continue]').addEventListener('click', () => { pendingForm.dataset.confirmed = 'true'; confirmDialog.close(); pendingForm.requestSubmit(); pendingForm = null; });
+  confirmDialog.querySelector('[data-confirm-continue]').addEventListener('click', () => { const form = pendingForm; form.dataset.confirmed = 'true'; confirmDialog.close(); form.requestSubmit(); pendingForm = null; });
 
   document.querySelectorAll('form[method="post"]').forEach(form => {
     form.addEventListener('submit', event => {
@@ -76,6 +76,7 @@ document.addEventListener('DOMContentLoaded', () => {
         event.preventDefault();
         pendingForm = form;
         confirmDialog.showModal();
+        confirmDialog.querySelector('[data-confirm-cancel]').focus();
         return;
       }
       delete form.dataset.confirmed;
@@ -87,5 +88,14 @@ document.addEventListener('DOMContentLoaded', () => {
       button.setAttribute('aria-busy', 'true');
       button.textContent = 'Working…';
     });
+  });
+
+  document.querySelectorAll('.qr-card').forEach(card => {
+    const print = document.createElement('button');
+    print.type = 'button';
+    print.className = 'qr-print';
+    print.textContent = 'Print code';
+    print.addEventListener('click', () => window.print());
+    card.append(print);
   });
 });
