@@ -228,3 +228,22 @@ test('QR attendance accepts a valid group token and rejects invalid reuse or acc
   db.prepare('insert into qr_tokens(service_id,token_hash,created_at,expires_at) values(?,?,?,?)').run(removedServiceId, sha(removedToken), Date.now(), Date.now() + 1800000);
   assert.equal((await call(`/check-in?service=${removedServiceId}&token=${removedToken}`, { cookie: removedCookie })).status, 303);
 });
+
+test('attendance dashboard toggles manual status and keeps changes group-scoped', async () => {
+  const group1 = gid('Group 1');
+  const serviceId = Number(db.prepare('insert into services(group_id,name,service_date,created_by) values(?,?,?,?)').run(group1, 'Manual attendance service', '2026-12-25', uid('admin1@example.local')).lastInsertRowid);
+  const adminCookie = (await login('admin1@example.local')).cookie;
+  const memberId = uid('n1@example.local');
+  const otherMemberId = uid('n2@example.local');
+  const dashboard = await (await call(`/admin/attendance?service=${serviceId}`, { cookie: adminCookie })).text();
+  assert.match(dashboard, /Manual attendance service/);
+  assert.match(dashboard, /NOT YET/);
+  assert.equal((await call('/admin/attendance/update', { cookie: adminCookie, body: { service: String(serviceId), member: String(memberId), status: 'present' } })).status, 303);
+  let record = db.prepare('select status,source from attendance where service_id=? and member_id=?').get(serviceId, memberId);
+  assert.deepEqual(record, { status: 'present', source: 'manual' });
+  assert.ok(db.prepare("select count(*) n from audit where action='attendance_manual_change' and detail like ?").get(`%service ${serviceId} member ${memberId} status present%`).n >= 1);
+  assert.equal((await call('/admin/attendance/update', { cookie: adminCookie, body: { service: String(serviceId), member: String(memberId), status: 'absent' } })).status, 303);
+  record = db.prepare('select status,source from attendance where service_id=? and member_id=?').get(serviceId, memberId);
+  assert.deepEqual(record, { status: 'absent', source: 'manual' });
+  assert.equal((await call('/admin/attendance/update', { cookie: adminCookie, body: { service: String(serviceId), member: String(otherMemberId), status: 'present' } })).status, 404);
+});
