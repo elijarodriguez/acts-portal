@@ -55,13 +55,30 @@ document.addEventListener('DOMContentLoaded', () => {
     window.setInterval(update, 1000);
   });
 
+  const serviceLabels = { SCHEDULED: 'Scheduled', COMPLETED: 'Completed', CANCELLED: 'Cancelled' };
+  document.querySelectorAll('.status-badge').forEach(badge => {
+    const label = serviceLabels[badge.textContent.trim()];
+    if (label) badge.textContent = label;
+  });
+
+  const confirmDialog = document.createElement('dialog');
+  confirmDialog.className = 'confirm-dialog';
+  confirmDialog.innerHTML = '<div class="confirm-dialog-card"><span class="t">PLEASE CONFIRM</span><h2>Are you sure?</h2><p>This action cannot be easily undone.</p><div class="confirm-dialog-actions"><button type="button" class="ghost" data-confirm-cancel>Cancel</button><button type="button" class="danger" data-confirm-continue>Continue</button></div></div>';
+  document.body.append(confirmDialog);
+  let pendingForm;
+  confirmDialog.querySelector('[data-confirm-cancel]').addEventListener('click', () => confirmDialog.close());
+  confirmDialog.querySelector('[data-confirm-continue]').addEventListener('click', () => { pendingForm.dataset.confirmed = 'true'; confirmDialog.close(); pendingForm.requestSubmit(); pendingForm = null; });
+
   document.querySelectorAll('form[method="post"]').forEach(form => {
     form.addEventListener('submit', event => {
       const button = form.querySelector('button[type="submit"], button:not([type])');
-      if (button?.classList.contains('danger') && !window.confirm('This action cannot be easily undone. Continue?')) {
+      if (button?.classList.contains('danger') && form.dataset.confirmed !== 'true') {
         event.preventDefault();
+        pendingForm = form;
+        confirmDialog.showModal();
         return;
       }
+      delete form.dataset.confirmed;
       if (!form.checkValidity()) return;
       if (!button || button.disabled) return;
       button.dataset.originalLabel = button.textContent;

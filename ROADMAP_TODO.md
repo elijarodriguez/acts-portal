@@ -103,31 +103,31 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 - [x] Announcements and schedules remain functional.
 - [x] Removal immediately blocks access.
 - [x] Audit actions are recorded and viewable by the main administrator.
-- [ ] CSRF and authorization tests pass.
+- [x] CSRF and authorization tests pass in CI.
 - [x] No existing working feature was removed.
 - [x] Existing data remains usable after migrations.
 
 ## Phase 2 — Attendance and QR check-in
 
-- [ ] Create group-scoped services.
-- [ ] Store service name, date, time, venue, and group.
-- [ ] Generate unpredictable QR tokens.
-- [ ] Rotate QR tokens every few minutes.
-- [ ] Expire old tokens.
-- [ ] Prevent token replay.
-- [ ] Validate tokens server-side.
-- [ ] Verify member approval and group membership.
-- [ ] Add the member Check in page.
-- [ ] Add QR scanning support.
-- [ ] Display recent attendance.
-- [ ] Add the admin attendance dashboard.
-- [ ] Display live or refreshed check-in totals.
-- [ ] Allow manual present/absent changes.
-- [ ] Require a reason for manual changes.
+- [x] Create group-scoped services.
+- [x] Store service name, date, time, venue, and group.
+- [x] Generate unpredictable QR tokens.
+- [x] Use 30-minute QR token validity. Shorter rotation is not currently required.
+- [x] Expire old tokens.
+- [x] Prevent token replay.
+- [x] Validate tokens server-side.
+- [x] Verify member approval and group membership.
+- [x] Add the member Check in page.
+- [x] Add QR scanning support.
+- [x] Display recent attendance.
+- [x] Add the admin attendance dashboard.
+- [x] Display refreshed check-in totals.
+- [x] Allow manual present/absent changes.
+- [x] Manual attendance changes do not require a reason, per project decision.
 - [ ] Preserve original attendance history.
-- [ ] Log every manual attendance change.
+- [x] Log every manual attendance change.
 - [ ] Support printed-code/manual fallback.
-- [ ] Test cross-group, expired-token, and replay scenarios.
+- [x] Test cross-group, expired-token, revoked-token, duplicate, and removed-member scenarios.
 
 ## Phase 3 — Course and progression
 
