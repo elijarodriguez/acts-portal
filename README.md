@@ -62,7 +62,7 @@ The Profile page is currently read-only. Check in and Course pages are present a
 - Create, edit, and delete group announcements and schedule entries.
 - Use responsive Requests, Attendance, Announcements, Schedule, and Members navigation.
 
-Attendance and QR check-in are not implemented yet. Schedule entries and attendance-enabled services will be separate concepts in Phase 2.
+Attendance and QR check-in are implemented. Services are group-scoped, QR tokens are valid for 30 minutes, and attendance is validated server-side.
 
 ### Main administrator
 
@@ -104,7 +104,7 @@ Administrator two-factor authentication is planned for a later production-readin
 
 ## Current limitations and next phases
 
-- QR attendance and rotating QR tokens are not implemented.
+- QR attendance and 30-minute QR tokens are implemented and covered by security tests.
 - Course sessions, video progression, downloads, and 90% completion tracking are not implemented.
 - Certificates are not implemented.
 - Administrator two-factor authentication is not implemented.
