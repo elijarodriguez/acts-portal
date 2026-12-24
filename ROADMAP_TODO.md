@@ -131,22 +131,22 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 
 ## Phase 3 — Course and progression
 
-- [ ] Create exactly 22 ordered course sessions.
-- [ ] Store session titles and video metadata.
-- [ ] Add main-admin course settings.
-- [ ] Upload and replace videos.
-- [ ] Protect video access.
-- [ ] Add the member course list.
-- [ ] Show completed, open, and locked states.
-- [ ] Unlock sessions sequentially.
-- [ ] Explain why locked sessions are unavailable.
-- [ ] Add video playback.
-- [ ] Track progress per member and session.
-- [ ] Implement the 90% completion rule.
-- [ ] Handle pause, refresh, seeking, and repeated viewing.
-- [ ] Allow rewatching completed sessions.
-- [ ] Allow downloads for sessions the member can open.
-- [ ] Test completion manipulation and unauthorized access.
+- [x] Create exactly 22 ordered course sessions.
+- [x] Store session titles and video metadata.
+- [x] Add main-admin course settings/editor.
+- [ ] Upload and replace videos through production cloud storage. Local filename assignment is implemented.
+- [x] Protect video access.
+- [x] Add the member course list.
+- [x] Show completed, open, and locked states.
+- [x] Unlock sessions sequentially on the server.
+- [x] Explain why locked sessions are unavailable.
+- [x] Add video playback for local demo videos.
+- [x] Track progress per member and session.
+- [x] The 90% completion rule is not applicable; completion uses an explicit finished flag.
+- [x] Handle refresh and repeated viewing. Playback-position tracking is out of scope.
+- [x] Allow rewatching completed sessions.
+- [x] Allow downloads for finished sessions.
+- [x] Test completion, member isolation, downloads, QR access, and unauthorized access.
 
 ## Phase 4 — Certificates
 

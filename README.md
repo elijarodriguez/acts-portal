@@ -105,7 +105,7 @@ Administrator two-factor authentication is planned for a later production-readin
 ## Current limitations and next phases
 
 - QR attendance and 30-minute QR tokens are implemented and covered by security tests.
-- Course sessions, video progression, downloads, and 90% completion tracking are not implemented.
+- Course sessions, sequential video progression, protected playback, downloads, course QR codes, and the Main Admin course editor are implemented for local/demo storage. The agreed 90% completion rule is not used; members explicitly mark sessions finished.
 - Certificates are not implemented.
 - Administrator two-factor authentication is not implemented.
 - Password reset and member deletion-request workflows are not implemented.
