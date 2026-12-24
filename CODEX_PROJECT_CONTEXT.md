@@ -14,7 +14,7 @@
 
 Build a private, browser-based member portal for the **Alliance of Christian Teams in Saudi Arabia (A.C.T.S.)**.
 
-The portal serves 16 A.C.T.S. groups. Each group has its own members, group administrator, attendance, announcements, and schedule. The portal also provides a shared 22-session online course.
+The portal serves 15 A.C.T.S. groups. Each group has its own members, group administrator, attendance, announcements, and schedule. The portal also provides a shared 22-session online course.
 
 The system must work on phones, tablets, and computers through a web browser. No mobile app installation is required. The interface is English-only. The only public-facing page is the login page; access to portal content requires authentication and approval.
 
@@ -66,7 +66,7 @@ A group administrator must never see or manage another group's members, requests
 
 ### 2.3 Main administrator
 The main administrator oversees the entire portal and can:
-- View a summary of all 16 groups.
+- View a summary of all 15 groups.
 - See group-level member counts, attendance summaries, and course progress.
 - Add or remove group administrators.
 - Manage the 22 course sessions and upload or replace session videos.
@@ -253,7 +253,7 @@ The main-admin mockups (UX PDF pages 14–16) use a left sidebar:
 **Overview · Groups and admins · Course settings · Certificates · Audit log**
 
 ### 6.1 All-groups overview
-- Summary of all 16 groups.
+- Summary of all 15 groups.
 - Show total members, average attendance, and course completion/progress information.
 - Show group-level summary rows/cards.
 - Do not show other groups' announcement text in this overview.
@@ -368,7 +368,7 @@ The 14-week presentation proposes these milestones:
 - **Demo 1 — end of week 2:** members can request accounts, get approved, log in, be removed, and read their group's schedule and announcements.
 - **Demo 2 — end of week 6:** full member journey works, including check-in and course progression with locked sessions and 90% tracking.
 - **Pilot ready — end of week 12:** all features are built and secured, with the A.C.T.S. visual identity applied.
-- **Go/no-go — end of week 14:** one group has used the system for two weeks; stakeholders decide whether to open it to all 16 groups.
+- **Go/no-go — end of week 14:** one group has used the system for two weeks; stakeholders decide whether to open it to all 15 groups.
 
 Client tasks shown in the Gantt chart include providing logo/group details, course videos, and selecting hosting/email. These dependencies should be tracked rather than fabricated by the development team.
 
@@ -377,7 +377,7 @@ Client tasks shown in the Gantt chart include providing logo/group details, cour
 Confirm these with the project owner/client before making irreversible design decisions:
 
 1. **Registration contact field:** Design presentation says one email address; registration mockup says “Phone or email.” Which is authoritative?
-2. **Group setup:** What are the official names/details of all 16 groups?
+2. **Group setup:** What are the official names/details of all 15 groups?
 3. **Administrators:** Who is the main administrator, and who leads each group?
 4. **Course title and certificate wording:** A.C.T.S. must provide the official title and wording.
 5. **Course content:** What are the 22 session titles, video files, and final ordering?
@@ -408,7 +408,7 @@ While coding:
 - Enforce permissions on the server, especially group separation.
 - Validate input on the server and handle errors clearly.
 - Use realistic placeholder data only for UI development; never present mock data as production data.
-- Do not hardcode the 16 groups, real members, course videos, official course title, or administrator identities unless supplied through approved seed/configuration data.
+- Do not hardcode the 15 groups, real members, course videos, official course title, or administrator identities unless supplied through approved seed/configuration data.
 - Do not invent features not described here. Flag useful ideas as proposals.
 - Add or update tests for access control, account approval, group isolation, attendance, course unlocks, and certificate eligibility where the test setup allows.
 - Avoid destructive database changes. Explain migration impact before applying changes that could delete or alter user data.
