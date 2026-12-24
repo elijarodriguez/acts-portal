@@ -250,7 +250,7 @@ test('attendance dashboard toggles manual status and keeps changes group-scoped'
 });
 
 test('course sessions unlock in order and locked pages explain the prerequisite', async () => {
-  const member = await login('m1@example.local', 'member-pass-1234');
+  const member = await login('n1@example.local', 'member-pass-1234');
   let r = await call('/course?session=2', { cookie: member.cookie });
   assert.equal(r.status, 403);
   assert.match(await r.text(), /Finish Session 1 first/);
@@ -267,26 +267,32 @@ test('course sessions unlock in order and locked pages explain the prerequisite'
 });
 
 test('finished course sessions can be rewatched without duplicate progress', async () => {
-  const member = await login('m1@example.local', 'member-pass-1234');
-  const before = db.prepare('select count(*) n from member_course_progress where member_id=? and session_id=1').get(uid('m1@example.local')).n;
+  const member = await login('n1@example.local', 'member-pass-1234');
+  const before = db.prepare('select count(*) n from member_course_progress where member_id=? and session_id=1').get(uid('n1@example.local')).n;
   const r = await call('/course/finish', { cookie: member.cookie, body: { session: '1' } });
   assert.equal(r.status, 303);
-  const after = db.prepare('select count(*) n from member_course_progress where member_id=? and session_id=1').get(uid('m1@example.local')).n;
+  const after = db.prepare('select count(*) n from member_course_progress where member_id=? and session_id=1').get(uid('n1@example.local')).n;
   assert.equal(before, 1);
   assert.equal(after, 1);
 });
 
 test('course video access is protected by session progression', async () => {
-  const member = await login('m1@example.local', 'member-pass-1234');
+  const member = await login('n1@example.local', 'member-pass-1234');
+  const fixture = path.join(__dirname, 'media', 'session-2-demo.mp4');
+  fs.mkdirSync(path.dirname(fixture), { recursive: true });
+  fs.writeFileSync(fixture, Buffer.from('demo video fixture'));
+  db.prepare("update course_sessions set video_key='session-2-demo.mp4' where session_number=2").run();
+  await call('/course/finish', { cookie: member.cookie, body: { session: '1' } });
   let r = await call('/course/video?session=2', { cookie: member.cookie });
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('content-type'), 'video/mp4');
   r = await call('/course/video?session=3', { cookie: member.cookie });
   assert.equal(r.status, 403);
+  fs.rmSync(fixture, { force: true });
 });
 
 test('course downloads require completion of the exact session', async () => {
-  const member = await login('m1@example.local', 'member-pass-1234');
+  const member = await login('n1@example.local', 'member-pass-1234');
   const fixture = path.join(__dirname, 'media', 'session-1-demo.mp4');
   fs.mkdirSync(path.dirname(fixture), { recursive: true });
   fs.writeFileSync(fixture, Buffer.from('demo video fixture'));
@@ -312,7 +318,7 @@ test('main admin can edit course content and changes are audited', async () => {
 });
 
 test('non-main-admins cannot access or edit course content', async () => {
-  const member = await login('m1@example.local', 'member-pass-1234');
+  const member = await login('n1@example.local', 'member-pass-1234');
   assert.equal((await call('/admin/course', { cookie: member.cookie })).status, 403);
   assert.equal((await call('/admin/course/update', { cookie: member.cookie, body: { session: '1', title: 'Unauthorized', video_key: '' } })).status, 403);
 });
@@ -322,7 +328,7 @@ test('course QR generation is restricted and points to the selected session', as
   let r = await call('/admin/course/qr?session=3', { cookie: admin.cookie });
   assert.equal(r.status, 200);
   assert.match(await r.text(), /Faith and Service/);
-  const member = await login('m1@example.local', 'member-pass-1234');
+  const member = await login('n1@example.local', 'member-pass-1234');
   r = await call('/admin/course/qr?session=3', { cookie: member.cookie });
   assert.equal(r.status, 403);
 });
