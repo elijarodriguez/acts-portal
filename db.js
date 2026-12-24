@@ -20,6 +20,8 @@ function openDb(file) {
     create table if not exists services(id integer primary key, group_id integer not null references groups(id), name text not null, service_date text not null, service_time text, venue text, status text not null default 'scheduled' check(status in ('scheduled','completed','cancelled')), created_by integer not null references users(id), created_at text default current_timestamp);
     create table if not exists attendance(id integer primary key, service_id integer not null references services(id), member_id integer not null references users(id), status text not null default 'present' check(status in ('present','absent')), source text not null default 'qr' check(source in ('qr','manual')), checked_in_at text, manual_reason text, changed_by integer references users(id), created_at text default current_timestamp, updated_at text, unique(service_id, member_id));
     create table if not exists qr_tokens(id integer primary key, service_id integer not null references services(id), token_hash text not null unique, created_at integer not null, expires_at integer not null, used_at integer, revoked_at integer);
+    create table if not exists course_sessions(id integer primary key, session_number integer not null unique check(session_number between 1 and 22), title text not null, video_key text, created_at text default current_timestamp, updated_at text);
+    create table if not exists member_course_progress(id integer primary key, member_id integer not null references users(id), session_id integer not null references course_sessions(id), finished integer not null default 0 check(finished in (0,1)), finished_at text, unique(member_id, session_id));
     create index if not exists users_group_status_idx on users(group_id, status);
     create index if not exists news_group_kind_date_idx on news(group_id, kind, event_date);
     create index if not exists sessions_expires_idx on sessions(expires);
@@ -30,6 +32,9 @@ function openDb(file) {
     create index if not exists attendance_service_idx on attendance(service_id, status);
     create index if not exists attendance_member_idx on attendance(member_id, created_at);
     create index if not exists qr_tokens_service_expiry_idx on qr_tokens(service_id, expires_at);`);
+  const demoTitles = ['Welcome and Orientation', 'Understanding the Mission', 'Faith and Service', 'Christian Leadership', 'Teamwork and Unity'];
+  const sessionInsert = db.prepare('insert or ignore into course_sessions(session_number,title) values(?,?)');
+  for (let number = 1; number <= 22; number += 1) sessionInsert.run(number, demoTitles[number - 1] || `Demo Session ${number}`);
   if (!db.prepare('pragma table_info(users)').all().some(column => column.name === 'requested_at')) {
     db.exec('alter table users add column requested_at text');
   }
