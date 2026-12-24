@@ -174,8 +174,9 @@ function createApp(db) {
           }
           const rows = A("select id,name,email,requested_at from users where group_id=? and status='pending' and role='member' order by requested_at,id", me.group_id);
           const approvedCount = Q("select count(*) n from users where group_id=? and status='approved' and role='member'", me.group_id).n;
+          const serviceCount = Q("select count(*) n from services where group_id=? and status='scheduled'", me.group_id).n;
           const btn = (id, d, tx) => post1('/admin/decide', { id, decision: d }, tx, d === 'reject' ? 'ghost' : '', me.csrf_token);
-          return send(res, 200, page('Requests', `${bar(me)}<h1>Pending requests</h1><p>${esc(g.name)}</p><p class="muted">${approvedCount} approved member${approvedCount === 1 ? '' : 's'}</p>${t}${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}<br>${esc(r.email)}<br><span class="muted">Requested ${esc(r.requested_at || 'date unavailable')}</span></span><span class="row2">${btn(r.id, 'approve', 'Approve')}${btn(r.id, 'reject', 'Reject')}</span></div>`).join('') || '<p>No pending requests.</p>'}`));
+          return send(res, 200, page('Requests', `${bar(me)}<h1>Group overview</h1><p>${esc(g.name)}</p>${t}<div class="overview-stats"><div class="overview-stat"><span>Pending requests</span><strong>${rows.length}</strong></div><div class="overview-stat"><span>Approved members</span><strong>${approvedCount}</strong></div><div class="overview-stat"><span>Scheduled services</span><strong>${serviceCount}</strong></div></div>${note}<h2>Pending requests</h2>${rows.map(r => `<div class="card"><span>${esc(r.name)}<br>${esc(r.email)}<br><span class="muted">Requested ${esc(r.requested_at || 'date unavailable')}</span></span><span class="row2">${btn(r.id, 'approve', 'Approve')}${btn(r.id, 'reject', 'Reject')}</span></div>`).join('') || '<p class="empty-state">No pending requests. New requests will appear here.</p>'}`));
         }
         if (me.role === 'main_admin' && p === '/admin') {
           const rows = A("select g.name, (select count(*) from users where group_id=g.id and role='member' and status='approved') a, (select count(*) from users where group_id=g.id and status='pending') p, (select count(*) from news where group_id=g.id) n from groups g");
@@ -321,8 +322,9 @@ function createApp(db) {
       if (p === '/admin/services/qr' && post) {
         if (!me || me.role !== 'group_admin') return deny(res);
         const id = /^\d+$/.test(form.id || '') ? Number(form.id) : -1;
-        const service = Q('select id,name,group_id from services where id=? and group_id=?', id, me.group_id);
+        const service = Q('select id,name,group_id,status from services where id=? and group_id=?', id, me.group_id);
         if (!service) return send(res, 404, page('Service not found', '<p>Service not found.</p>'));
+        if (service.status !== 'scheduled') return send(res, 409, page('QR unavailable', `<div class="state-card"><span class="t">QR CODE UNAVAILABLE</span><h1>Service is ${esc(service.status)}</h1><p>QR codes can only be generated for scheduled services. Use the attendance dashboard for manual attendance if needed.</p><a class="btn" href="/admin/attendance">Back to attendance</a></div>`));
         const token = randomToken(), now = Date.now(), expires = now + 30 * 60 * 1000;
         R('update qr_tokens set revoked_at=? where service_id=? and revoked_at is null and expires_at>?', now, id, now);
         R('insert into qr_tokens(service_id,token_hash,created_at,expires_at) values(?,?,?,?)', id, sha(token), now, expires);

@@ -72,7 +72,7 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 - [x] Keep the list restricted to the admin's group.
 - [x] Require confirmation before removal.
 - [x] Invalidate removed-member sessions immediately.
-- [ ] Preserve future historical attendance/course records after removal.
+- [x] Preserve future historical attendance/course records after removal. Members are marked removed; existing attendance rows are retained.
 - [x] Add cross-group member-access tests.
 
 ### Schedule and announcements
@@ -126,7 +126,7 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 - [x] Manual attendance changes do not require a reason, per project decision.
 - [ ] Preserve original attendance history.
 - [x] Log every manual attendance change.
-- [ ] Support printed-code/manual fallback.
+- [x] Support printed-code/manual fallback through the group-admin manual present/absent workflow.
 - [x] Test cross-group, expired-token, revoked-token, duplicate, and removed-member scenarios.
 
 ## Phase 3 — Course and progression
