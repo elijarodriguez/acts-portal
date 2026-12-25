@@ -501,6 +501,8 @@ module.exports = { openDb, seed, createApp };
 
 if (require.main === module) {
   const db = openDb(__dirname + '/data.db'); seed(db);
-  const port = Number(process.env.PORT || 3000);
-  createApp(db).listen(port, '0.0.0.0', () => console.log(`Server listening on 0.0.0.0:${port}`));
+  const PORT = Number(process.env.PORT || 3000);
+  const HOST = '0.0.0.0';
+  const server = createApp(db);
+  server.listen(PORT, HOST, () => console.log(`Server running on ${HOST}:${PORT}`));
 }
