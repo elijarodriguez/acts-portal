@@ -5,13 +5,15 @@ const { esc, page, bar, tabs, post1 } = require('./views');
 const { openDb, seed } = require('./db');
 const { sha, hashPw, checkPw, randomToken, createAuth } = require('./auth');
 const { createStorage } = require('./storage');
+const { createCourseRepository } = require('./repositories/course-repository');
 
 function createApp(db) {
   const Q = (s, ...a) => db.prepare(s).get(...a);
   const A = (s, ...a) => db.prepare(s).all(...a);
   const R = (s, ...a) => db.prepare(s).run(...a);
   const auth = createAuth(db, Q);
-  const storage = createStorage();
+  const storage = createStorage(undefined, { forceLocal: db && db.constructor && db.constructor.name === 'DatabaseSync' });
+  const courseRepo = createCourseRepository(db);
   const log = (uid, a, d) => R('insert into audit(user_id,action,detail) values(?,?,?)', uid ?? null, a, d ?? '');
   const csrfField = token => `<input type="hidden" name="_csrf" value="${esc(token || '')}">`;
   const send = (res, code, body, h = {}) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': "default-src 'self'; img-src 'self' data:", ...h }); res.end(body); };
@@ -119,6 +121,7 @@ function createApp(db) {
           if (!progress || progress.n < number - 1) return send(res, 403, page('Session locked', `<h1>Session locked</h1><p>Finish Session ${number - 1} first.</p>`));
         }
         const filePath = storage.localPath(session.video_key);
+        if (storage.kind === 'supabase') return go(res, await storage.getPlaybackUrl(session.video_key));
         if (!filePath) return send(res, 404, page('Video unavailable', '<h1>Video unavailable</h1><p>This demo video has not been uploaded yet.</p>'));
         const stat = fs.statSync(filePath);
         const range = req.headers.range;
@@ -146,6 +149,7 @@ function createApp(db) {
         const progress = Q('select finished from member_course_progress where member_id=? and session_id=?', me.id, session.id);
         if (!progress || !progress.finished) return send(res, 403, page('Download unavailable', `<div class="state-card error-state"><span class="t">DOWNLOAD UNAVAILABLE</span><h1>Finish Session ${number} first</h1><p>You can download this video after completing the session.</p><a class="btn" href="/course?session=${number}">Back to session</a></div>`));
         const filePath = storage.localPath(session.video_key);
+        if (storage.kind === 'supabase') return go(res, await storage.getDownloadUrl(session.video_key));
         if (!filePath) return send(res, 404, page('Video unavailable', '<h1>Video unavailable</h1><p>This video has not been uploaded yet.</p>'));
         const stat = fs.statSync(filePath);
         res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': stat.size, 'Content-Disposition': `attachment; filename="session-${number}.mp4"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -201,22 +205,21 @@ function createApp(db) {
         if (me.role !== 'member') return go(res, '/admin');
         if (p === '/course/finish' && post) {
           const number = Number(form.session);
-          const session = Q('select id,session_number from course_sessions where session_number=?', number);
+          const session = courseRepo.findByNumber(number);
           if (!session || !Number.isInteger(number) || number < 1 || number > 22) return send(res, 404, page('Session not found', '<div class="state-card error-state"><h1>Session not found</h1></div>'));
           if (number > 1) {
             const progress = Q('select count(*) n from member_course_progress mcp join course_sessions cs on cs.id=mcp.session_id where mcp.member_id=? and mcp.finished=1 and cs.session_number=?', me.id, number - 1);
             if (!progress || progress.n < 1) return send(res, 403, page('Session locked', `<div class="state-card error-state"><h1>Session locked</h1><p>Finish Session ${number - 1} first.</p><a class="btn" href="/course">Back to course</a></div>`));
           }
-          R('insert into member_course_progress(member_id,session_id,finished,finished_at) values(?,?,1,current_timestamp) on conflict(member_id,session_id) do update set finished=1,finished_at=coalesce(finished_at,current_timestamp)', me.id, session.id);
+          courseRepo.markFinished(me.id, session.id);
           log(me.id, 'course_session_finished', `session ${number}`);
           return go(res, `/course?session=${number}&finished=1`);
         }
         if (p === '/course' && u0.searchParams.has('session')) {
           const number = Number(u0.searchParams.get('session'));
           if (!Number.isInteger(number) || number < 1 || number > 22) return send(res, 404, page('Session not found', `<div class="state-card error-state"><span class="t">SESSION NOT FOUND</span><h1>This session is unavailable</h1><p>Choose a session from the course list.</p><a class="btn" href="/course">Back to course</a></div>`));
-          const session = Q('select id,session_number,title,video_key from course_sessions where session_number=?', number);
-          const progress = Q('select finished from member_course_progress where member_id=? and session_id=?', me.id, session.id);
-          const isFinished = Boolean(progress && progress.finished);
+          const session = courseRepo.findByNumber(number);
+          const isFinished = courseRepo.isFinished(me.id, session.id);
           const finishedBefore = Q('select count(*) n from member_course_progress mcp join course_sessions cs on cs.id=mcp.session_id where mcp.member_id=? and mcp.finished=1 and cs.session_number=?', me.id, number - 1);
           if (number > 1 && finishedBefore.n < 1) return send(res, 403, page('Session locked', `${bar(me, '/course')}<div class="state-card course-locked-state"><span class="t">SESSION ${number} LOCKED</span><h1>Finish Session ${number - 1} first</h1><p>This session will open after you mark Session ${number - 1} as finished.</p><a class="btn" href="/course">Back to course</a></div>`));
           const videoReady = storage.exists(session.video_key);
@@ -224,7 +227,7 @@ function createApp(db) {
           const downloadAction = isFinished ? `<a class="btn pad" href="/course/download?session=${number}">Download video</a>` : '<button class="ghost" disabled>Finish to download</button>';
           return send(res, 200, page(`Session ${number}`, `${bar(me, '/course')}<div class="session-detail"><a class="back-link" href="/course">← All sessions</a><div class="session-heading"><span class="t">SESSION ${number} OF 22</span><h1>${esc(session.title)}</h1><p>${isFinished ? 'You have finished this session. You can rewatch it anytime.' : 'Watch this session, then mark it finished when you are ready.'}</p></div>${videoPlayer}<div class="session-actions"><form method="post" action="/course/finish"><input type="hidden" name="session" value="${number}"><button ${isFinished ? 'disabled' : ''}>${isFinished ? 'Finished' : 'Mark as finished'}</button></form>${downloadAction}</div><p class="muted session-note">${isFinished ? 'Rewatching does not change your progress.' : `Finish Session ${number} to unlock Session ${number + 1 <= 22 ? number + 1 : number}.`}</p></div>`));
         }
-        const courseRows = A('select cs.session_number,cs.title,coalesce(mcp.finished,0) finished from course_sessions cs left join member_course_progress mcp on mcp.session_id=cs.id and mcp.member_id=? order by cs.session_number', me.id);
+        const courseRows = courseRepo.listForMember(me.id);
         const finishedCount = courseRows.filter(session => session.finished).length;
         const courseSessions = courseRows.map(session => {
           const number = session.session_number;
