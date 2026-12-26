@@ -41,7 +41,7 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 - [x] Display the member's name in the greeting.
 - [x] Add a next-service card with date, time, and venue.
 - [x] Display the latest group announcement.
-- [ ] Add the course progress card when course data exists.
+- [x] Add the course progress card when course data exists.
 - [x] Keep all content scoped to the member's group.
 - [x] Keep the A.C.T.S. philosophy card.
 
@@ -83,7 +83,7 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 - [x] Confirm timezone behavior. Current default is Saudi Arabia time (`Asia/Riyadh`).
 - [x] Keep announcements group-scoped for create, edit, and delete.
 - [x] Match the announcement layout to the mockups.
-- [ ] Decide whether deleted content is soft-deleted or permanently deleted. Pending explicit confirmation.
+- [x] Decide whether deleted content is soft-deleted or permanently deleted. Permanently deleted.
 
 ### Audit and security
 
