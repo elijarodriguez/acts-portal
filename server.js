@@ -162,9 +162,12 @@ function createApp(db) {
         const g = Q('select name from groups where id=?', me.group_id);
         const nextService = upcoming(me.group_id, 1)[0];
         const announcement = latest(me.group_id, 1)[0];
+        const courseFinished = Q('select count(*) n from member_course_progress where member_id=? and finished=1', me.id).n;
+        const coursePercent = Math.round((courseFinished / 22) * 100);
         const serviceCard = nextService ? `<div class="feature-card"><span class="t">NEXT SERVICE</span><h2>${esc(nextService.title)}</h2><p>${esc(nextService.event_date)}${nextService.event_time ? ' at ' + esc(nextService.event_time) : ''}</p>${nextService.place ? `<p class="muted">${esc(nextService.place)}</p>` : ''}</div>` : '<div class="feature-card"><span class="t">NEXT SERVICE</span><p>Nothing scheduled yet.</p></div>';
         const announcementCard = announcement ? `<div class="feature-card"><span class="t">LATEST ANNOUNCEMENT</span><h2>${esc(announcement.title)}</h2><p class="pre">${esc(announcement.body)}</p><p class="muted">${esc(String(announcement.created_at).slice(0, 10))}</p></div>` : '<div class="feature-card"><span class="t">LATEST ANNOUNCEMENT</span><p>No announcements yet.</p></div>';
-        return send(res, 200, page('Home', `${bar(me, '/home')}<h1>Welcome back, ${esc(me.name)}</h1><p>${esc(g && g.name)}</p>${serviceCard}${announcementCard}<div class="item"><span class="t">OUR PHILOSOPHY</span><h2>By His Grace, Our Jobs, For His Glory</h2></div><a class="btn" href="/news">See all group news</a>`));
+        const courseCard = `<div class="feature-card course-progress-card"><span class="t">COURSE PROGRESS</span><h2>${courseFinished} of 22 sessions finished</h2><div class="course-progress-header"><span>${coursePercent}% complete</span><a href="/course">Open course</a></div><div class="progress-track" role="progressbar" aria-label="Course progress" aria-valuenow="${courseFinished}" aria-valuemin="0" aria-valuemax="22"><span style="width:${coursePercent}%"></span></div></div>`;
+        return send(res, 200, page('Home', `${bar(me, '/home')}<h1>Welcome back, ${esc(me.name)}</h1><p>${esc(g && g.name)}</p>${serviceCard}${announcementCard}${courseCard}<div class="item"><span class="t">OUR PHILOSOPHY</span><h2>By His Grace, Our Jobs, For His Glory</h2></div><a class="btn" href="/news">See all group news</a>`));
       }
 
       if (p === '/check-in' && !post) {
