@@ -1,11 +1,29 @@
 'use strict';
 const http = require('http'), fs = require('fs');
 const QRCode = require('qrcode');
+const PDFDocument = require('pdfkit');
 const { esc, page, bar, tabs, post1 } = require('./views');
 const { openDb, seed } = require('./db');
 const { sha, hashPw, checkPw, randomToken, createAuth } = require('./auth');
 const { createStorage } = require('./storage');
 const { createCourseRepository } = require('./repositories/course-repository');
+
+function resolveCertificate(doc, member, reference) {
+  const logo = __dirname + '/acts_logo.png';
+  if (fs.existsSync(logo)) doc.image(logo, 54, 48, { fit: [90, 90], align: 'center' });
+  doc.fontSize(26).fillColor('#10233D').text('A.C.T.S.', 0, 70, { align: 'center' });
+  doc.fontSize(11).fillColor('#B08D24').text('ALLIANCE OF CHRISTIAN TEAMS IN SAUDI ARABIA', { align: 'center' });
+  doc.moveDown(4).fontSize(28).fillColor('#10233D').text('CERTIFICATE OF COMPLETION', { align: 'center' });
+  doc.moveDown(1).fontSize(14).fillColor('#333333').text('This certificate is presented to', { align: 'center' });
+  doc.moveDown(.5).fontSize(30).fillColor('#10233D').text(member.name, { align: 'center' });
+  doc.moveDown(1).fontSize(14).fillColor('#333333').text('for successfully completing all 22 sessions of the', { align: 'center' });
+  doc.moveDown(.5).fontSize(20).fillColor('#10233D').text('A.C.T.S. Online Christian Leadership Course', { align: 'center' });
+  doc.moveDown(2).fontSize(11).fillColor('#555555').text(`Completion date: ${new Date().toISOString().slice(0, 10)}`, { align: 'center' });
+  doc.text(`Certificate reference: ${reference}`, { align: 'center' });
+  doc.moveDown(4).fontSize(13).fillColor('#10233D').text('Sample Administrator', { align: 'center' });
+  doc.fontSize(11).fillColor('#555555').text('Main Administrator (demo signatory)', { align: 'center' });
+  doc.end();
+}
 
 function createApp(db) {
   const Q = (s, ...a) => db.prepare(s).get(...a);
@@ -110,6 +128,21 @@ function createApp(db) {
         return go(res, '/login', { 'Set-Cookie': 'sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0' });
       }
 
+      if (p === '/certificate' && !post) {
+        if (!me) return go(res, '/login');
+        if (me.role !== 'member') return deny(res);
+        const finished = Q('select count(*) n from member_course_progress where member_id=? and finished=1', me.id).n;
+        if (finished < 22) return send(res, 403, page('Certificate unavailable', `<div class="state-card error-state"><span class="t">CERTIFICATE LOCKED</span><h1>Complete all 22 sessions first</h1><p>You have completed ${finished} of 22 sessions.</p><a class="btn" href="/course">Return to course</a></div>`));
+        const reference = `ACTS-${new Date().getFullYear()}-${String(me.id).padStart(4, '0')}`;
+        const doc = new PDFDocument({ size: 'A4', margin: 54 });
+        const chunks = [];
+        doc.on('data', chunk => chunks.push(chunk));
+        await new Promise(resolve => { doc.on('end', resolve); resolveCertificate(doc, me, reference); });
+        const pdf = Buffer.concat(chunks);
+        res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="acts-certificate-${reference}.pdf"`, 'Content-Length': pdf.length, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+        return res.end(pdf);
+      }
+
       if (p === '/course/video' && !post) {
         if (!me) return send(res, 401, page('Log in required', '<h1>Log in required</h1><p>Please log in to watch this session.</p>'));
         if (me.role !== 'member') return deny(res);
@@ -166,7 +199,8 @@ function createApp(db) {
         const coursePercent = Math.round((courseFinished / 22) * 100);
         const serviceCard = nextService ? `<div class="feature-card"><span class="t">NEXT SERVICE</span><h2>${esc(nextService.title)}</h2><p>${esc(nextService.event_date)}${nextService.event_time ? ' at ' + esc(nextService.event_time) : ''}</p>${nextService.place ? `<p class="muted">${esc(nextService.place)}</p>` : ''}</div>` : '<div class="feature-card"><span class="t">NEXT SERVICE</span><p>Nothing scheduled yet.</p></div>';
         const announcementCard = announcement ? `<div class="feature-card"><span class="t">LATEST ANNOUNCEMENT</span><h2>${esc(announcement.title)}</h2><p class="pre">${esc(announcement.body)}</p><p class="muted">${esc(String(announcement.created_at).slice(0, 10))}</p></div>` : '<div class="feature-card"><span class="t">LATEST ANNOUNCEMENT</span><p>No announcements yet.</p></div>';
-        const courseCard = `<div class="feature-card course-progress-card"><span class="t">COURSE PROGRESS</span><h2>${courseFinished} of 22 sessions finished</h2><div class="course-progress-header"><span>${coursePercent}% complete</span><a href="/course">Open course</a></div><div class="progress-track" role="progressbar" aria-label="Course progress" aria-valuenow="${courseFinished}" aria-valuemin="0" aria-valuemax="22"><span style="width:${coursePercent}%"></span></div></div>`;
+        const certificateLink = courseFinished === 22 ? '<a class="btn" href="/certificate">Download certificate</a>' : '';
+        const courseCard = `<div class="feature-card course-progress-card"><span class="t">COURSE PROGRESS</span><h2>${courseFinished} of 22 sessions finished</h2><div class="course-progress-header"><span>${coursePercent}% complete</span><a href="/course">Open course</a></div><div class="progress-track" role="progressbar" aria-label="Course progress" aria-valuenow="${courseFinished}" aria-valuemin="0" aria-valuemax="22"><span style="width:${coursePercent}%"></span></div>${certificateLink}</div>`;
         return send(res, 200, page('Home', `${bar(me, '/home')}<h1>Welcome back, ${esc(me.name)}</h1><p>${esc(g && g.name)}</p>${serviceCard}${announcementCard}${courseCard}<div class="item"><span class="t">OUR PHILOSOPHY</span><h2>By His Grace, Our Jobs, For His Glory</h2></div><a class="btn" href="/news">See all group news</a>`));
       }
 
