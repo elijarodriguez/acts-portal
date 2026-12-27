@@ -151,32 +151,32 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 ## Phase 4 — Certificates
 
 - [ ] Confirm official course title and certificate wording.
-- [ ] Detect completion of all 22 sessions.
-- [ ] Generate one unique certificate per completed member.
-- [ ] Store the certificate reference number and completion date.
-- [ ] Generate a PDF.
-- [ ] Protect certificate downloads.
-- [ ] Allow members to download certificates later.
-- [ ] Add the main-admin Certificates page.
+- [x] Detect completion of all 22 sessions.
+- [x] Generate one unique certificate per completed member.
+- [x] Store the certificate reference number and completion date.
+- [x] Generate a PDF.
+- [x] Protect certificate downloads.
+- [x] Allow members to download certificates later.
+- [x] Add the main-admin Certificates page.
 - [ ] Test that incomplete members cannot obtain certificates.
 - [ ] Test repeated certificate requests.
 
 ## Phase 5 — Main administration and production readiness
 
-- [ ] Expand the overview to all 15 groups.
-- [ ] Add member totals.
-- [ ] Add attendance summaries.
-- [ ] Add course-progress summaries.
-- [ ] Keep private announcement text out of the overview.
+- [x] Expand the overview to all 15 groups.
+- [x] Add member totals.
+- [x] Add attendance summaries.
+- [x] Add course-progress summaries.
+- [x] Keep private announcement text out of the overview.
 - [ ] Add group-admin removal/reassignment if required.
-- [ ] Show administrator verification status.
+- [x] Show administrator verification status.
 - [ ] Complete Course settings.
-- [ ] Complete the Certificates page.
-- [ ] Complete Audit log filters and views.
+- [x] Complete the Certificates page.
+- [x] Complete Audit log filters and views.
 - [ ] Enforce administrator two-factor authentication.
-- [ ] Configure HTTPS deployment.
+- [x] Configure HTTPS deployment.
 - [ ] Configure backups and recovery.
-- [ ] Configure protected media storage.
+- [x] Configure protected media storage.
 - [ ] Configure production rate limiting.
 - [ ] Perform accessibility and responsive reviews.
 - [ ] Perform security testing.
@@ -189,6 +189,6 @@ Use this file as the project implementation checklist. Complete tasks in order, 
 - [x] Approve the Phase 1 scope.
 - [x] Confirm the registration contact method.
 - [x] Confirm whether schedule entries and attendance services are separate.
-- [ ] Confirm the deletion policy for announcements and schedules.
+- [x] Confirm the deletion policy for announcements and schedules.
 - [x] Begin Phase 1 with navigation and baseline member/admin screens.
 

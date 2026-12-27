@@ -47,8 +47,26 @@ function openDb(file) {
   return db;
 }
 
+const GROUP_COUNT = 15;
+
+function setupProduction(db, adminEmail, adminPassword) {
+  const addGroup = db.prepare('insert or ignore into groups(name) values(?)');
+  for (let number = 1; number <= GROUP_COUNT; number += 1) addGroup.run('Group ' + number);
+  db.prepare("delete from sessions where user_id in (select id from users where email like '%@example.local')").run();
+  db.prepare("update users set status='removed' where email like '%@example.local'").run();
+  if (db.prepare("select 1 from users where role='main_admin' and status='approved'").get()) return;
+  const email = (adminEmail || '').trim().toLowerCase(), password = adminPassword || '';
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.endsWith('@example.local') || password.length < 12) {
+    console.warn('No main admin created: set ADMIN_EMAIL and ADMIN_PASSWORD (12 or more characters).');
+    return;
+  }
+  if (db.prepare('select 1 from users where email=?').get(email)) return;
+  db.prepare("insert into users(name,email,pw,role,status) values('Main Admin',?,?,'main_admin','approved')").run(email, hashPw(password));
+}
+
 // Dummy local accounts only. Never use these passwords anywhere real.
-function seed(db) {
+function seed(db, options = {}) {
+  if (options.production ?? process.env.NODE_ENV === 'production') return setupProduction(db, options.adminEmail ?? process.env.ADMIN_EMAIL, options.adminPassword ?? process.env.ADMIN_PASSWORD);
   if (db.prepare('select count(*) n from groups').get().n) return;
   const groups = db.prepare('insert into groups(name) values(?)');
   const users = db.prepare("insert into users(name,email,pw,group_id,role,status) values(?,?,?,?,?,'approved')");
@@ -60,4 +78,4 @@ function seed(db) {
   }
 }
 
-module.exports = { openDb, seed };
+module.exports = { openDb, seed, GROUP_COUNT };

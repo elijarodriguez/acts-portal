@@ -366,7 +366,7 @@ The proposed implementation sequence is:
 
 The 14-week presentation proposes these milestones:
 - **Demo 1 — end of week 2:** members can request accounts, get approved, log in, be removed, and read their group's schedule and announcements.
-- **Demo 2 — end of week 6:** full member journey works, including check-in and course progression with locked sessions and 90% tracking.
+- **Demo 2 — end of week 6:** full member journey works, including check-in and course progression with locked sessions.
 - **Pilot ready — end of week 12:** all features are built and secured, with the A.C.T.S. visual identity applied.
 - **Go/no-go — end of week 14:** one group has used the system for two weeks; stakeholders decide whether to open it to all 15 groups.
 

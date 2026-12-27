@@ -2,6 +2,7 @@
 const http = require('http'), fs = require('fs');
 const QRCode = require('qrcode');
 const PDFDocument = require('pdfkit');
+require('./config');
 const { esc, page, bar, tabs, post1 } = require('./views');
 const { openDb, seed } = require('./db');
 const { sha, hashPw, checkPw, randomToken, createAuth } = require('./auth');
@@ -32,6 +33,10 @@ function createApp(db) {
   const auth = createAuth(db, Q);
   const storage = createStorage(undefined, { forceLocal: db && db.constructor && db.constructor.name === 'DatabaseSync' });
   const courseRepo = createCourseRepository(db);
+  const hits = new Map();
+  const overLimit = (key, max, windowMs) => { const now = Date.now(); let entry = hits.get(key); if (!entry || entry.until <= now) hits.set(key, entry = { n: 0, until: now + windowMs }); return ++entry.n > max; };
+  const clientIp = req => (process.env.NODE_ENV === 'production' && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress;
+  const tooMany = res => send(res, 429, page('Too many attempts', '<p>Too many attempts. Please try again later.</p>'));
   const log = (uid, a, d) => R('insert into audit(user_id,action,detail) values(?,?,?)', uid ?? null, a, d ?? '');
   const csrfField = token => `<input type="hidden" name="_csrf" value="${esc(token || '')}">`;
   const send = (res, code, body, h = {}) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': "default-src 'self'; img-src 'self' data:", ...h }); res.end(body); };
@@ -86,14 +91,16 @@ function createApp(db) {
         return send(res, 200, page('Request account', `<div class="auth-card"><span class="t">NEW MEMBER</span><h1>Request an account</h1><p>A group administrator must approve you before you can log in.</p><form method="post"><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Email<input name="email" type="email" required maxlength="200" autocomplete="email"></label><label>Password <span class="label-help">12 or more characters</span><span class="password-field"><input name="password" type="password" minlength="12" required autocomplete="new-password"></span></label><label>Your group<select name="group" required>${opts}</select></label><button>Send request</button></form><p class="auth-link"><a href="/login">Already approved? Log in</a></p></div>`));
       }
       if (p === '/request' && post) {
+        if (overLimit('signup|' + clientIp(req), 30, 3600e3) || overLimit('signup|all', 200, 3600e3)) return tooMany(res);
         const name = (form.name || '').trim(), e = (form.email || '').trim().toLowerCase(), pw = form.password || '', g = form.group || '';
         const errs = check(name, e, pw, g);
         if (errs.length) return send(res, 400, errPage(errs));
-        const old = Q('select id,role,status from users where email=?', e);
+        const old = Q('select id,role,status,pw from users where email=?', e);
         if (old && old.role !== 'member') return send(res, 409, page('Administrator account', adminSignup));
         if (old && !(old.role === 'member' && (old.status === 'removed' || old.status === 'rejected'))) return send(res, 409, page('One account per email', dup));
+        if (old && !checkPw(pw, old.pw)) return send(res, 409, page('One account per email', dup));
         if (old) {
-          R("update users set name=?,pw=?,group_id=?,status='pending',requested_at=current_timestamp where id=?", name, hashPw(pw), Number(g), old.id);
+          R("update users set name=?,group_id=?,status='pending',requested_at=current_timestamp where id=?", name, Number(g), old.id);
           R('delete from sessions where user_id=?', old.id);
           log(old.id, 'account_requested_again', 'group ' + g);
         } else {
@@ -107,6 +114,7 @@ function createApp(db) {
         return send(res, 200, page('Log in', '<div class="auth-card"><span class="t">MEMBER PORTAL</span><h1>Welcome back</h1><p>Log in to access your group portal.</p><form method="post"><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<span class="password-field"><input name="password" type="password" required autocomplete="current-password"></span></label><button>Log in</button></form><p class="auth-note">New members need approval from their group administrator.</p><a class="btn" href="/request">Request an account</a></div>'));
       if (p === '/login' && post) {
         const e = (form.email || '').trim().toLowerCase(), key = e + '|' + req.socket.remoteAddress;
+        if (overLimit('login|' + clientIp(req), 100, 900e3)) return tooMany(res);
         const attempt = auth.loginFailure(key);
         if (attempt.limited) return send(res, 429, page('Too many attempts', '<p>Too many attempts. Please try again in a few minutes.</p>'));
         const u = Q('select * from users where email=?', e);
@@ -369,10 +377,10 @@ function createApp(db) {
         return send(res, 200, page('Audit log', `${bar(me)}<h1>Audit log</h1>${tabs('/admin/audit', [['/admin', 'Overview'], ['/admin/audit', 'Audit log'], ['/admin/certificates', 'Certificates']])}<form class="filter-form" method="get"><label>Action<input name="action" value="${esc(action)}" placeholder="login, attendance..."></label><label>Actor<input name="actor" value="${esc(actor)}" placeholder="Name"></label><button>Filter</button></form>${entries.map(a => `<div class="item"><span class="t">${esc(a.action)}</span><p>${esc(a.detail)}</p><p class="muted">${esc(a.actor || 'System')} · ${esc(a.at)}</p></div>`).join('') || '<p>No audit events found.</p>'}<div class="pagination">${pageNumber > 1 ? `<a class="btn pad" href="${query(pageNumber - 1)}">Previous</a>` : ''}${entries.length === 25 ? `<a class="btn pad" href="${query(pageNumber + 1)}">Next</a>` : ''}</div>`));
       }
       if (p === '/admin/decide' && post) {
-        if (!me || me.role !== 'group_admin') return deny(res);
+        if (!me || (me.role !== 'group_admin' && me.role !== 'main_admin')) return deny(res);
         const st = form.decision === 'approve' ? 'approved' : form.decision === 'reject' ? 'rejected' : null;
         const id = /^\d+$/.test(form.id || '') ? Number(form.id) : -1;
-        const r = st && R("update users set status=?,joined_at=case when ?='approved' then current_timestamp else joined_at end where id=? and group_id=? and role='member' and status='pending'", st, st, id, me.group_id);
+        const r = st && R("update users set status=?,joined_at=case when ?='approved' then current_timestamp else joined_at end where id=? and (?='main_admin' or group_id=?) and role='member' and status='pending'", st, st, id, me.role, me.group_id);
         if (!r || !r.changes) return send(res, 404, page('Not found', '<p>Request not found.</p>'));
         log(me.id, 'request_' + st, 'user ' + id);
         return go(res, '/admin');
