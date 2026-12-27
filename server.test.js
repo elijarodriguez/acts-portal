@@ -332,3 +332,13 @@ test('course QR generation is restricted and points to the selected session', as
   r = await call('/admin/course/qr?session=3', { cookie: member.cookie });
   assert.equal(r.status, 403);
 });
+
+test('the main admin can see and approve a request from any group', async () => {
+  const group = db.prepare("select id from groups where name='Group 15'").get().id;
+  await call('/request', { body: { name: 'Fifteen', email: 'g15@example.local', password: 'member-pass-1234', group: String(group) } });
+  const admin = await login('main@example.local');
+  assert.match(await (await call('/admin', { cookie: admin.cookie })).text(), /g15@example\.local/);
+  const r = await call('/admin/decide', { cookie: admin.cookie, body: { id: String(uid('g15@example.local')), decision: 'approve' } });
+  assert.equal(r.status, 303);
+  assert.equal(status('g15@example.local'), 'approved');
+});
