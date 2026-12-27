@@ -113,3 +113,7 @@ Administrator two-factor authentication is planned for a later production-readin
 - Official group names, course content, video hosting, and certificate wording are still client dependencies.
 
 See [ROADMAP_TODO.md](ROADMAP_TODO.md) for the phased implementation plan.
+
+## Production admin setup
+
+With `NODE_ENV=production`, demo accounts are disabled and no demo logins are created. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12 or more characters) in Render; the main admin is created at startup when none exists. Local demo accounts require development mode.

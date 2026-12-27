@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path');
 const { openDb, seed, createApp } = require('./server');
 const { sha } = require('./auth');
 let srv, base, db;
-test.before(async () => { db = openDb(':memory:'); seed(db); srv = createApp(db); await new Promise(r => srv.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + srv.address().port; });
+test.before(async () => { db = openDb(':memory:'); seed(db, { production: false }); srv = createApp(db); await new Promise(r => srv.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + srv.address().port; });
 test.after(() => srv.close());
 const call = (path, { body, cookie, csrf = true } = {}) => {
   const values = body && { ...body };
@@ -161,15 +161,15 @@ test('news forms are checked', async () => {
 
 test('a removed member can sign up again, but a pending or approved one cannot', async () => {
   assert.equal(status('m1@example.local'), 'removed');
-  const body = { name: 'Test Member Again', email: 'm1@example.local', password: 'new-member-pass-12', group: String(gid('Group 2')) };
+  const body = { name: 'Test Member Again', email: 'm1@example.local', password: 'member-pass-1234', group: String(gid('Group 2')) };
   assert.equal((await call('/request', { body })).status, 200);
   assert.equal(status('m1@example.local'), 'pending');
   assert.equal(db.prepare("select group_id g from users where email='m1@example.local'").get().g, gid('Group 2'));
   assert.equal((await call('/request', { body })).status, 409);
-  assert.equal((await login('m1@example.local', 'new-member-pass-12')).r.status, 403);
+  assert.equal((await login('m1@example.local', 'member-pass-1234')).r.status, 403);
   const a2 = await login('admin2@example.local');
   await call('/admin/decide', { cookie: a2.cookie, body: { id: String(uid('m1@example.local')), decision: 'approve' } });
-  assert.equal((await login('m1@example.local', 'new-member-pass-12')).r.status, 303);
+  assert.equal((await login('m1@example.local', 'member-pass-1234')).r.status, 303);
   assert.equal((await call('/request', { body })).status, 409);
   assert.equal((await call('/request', { body: { name: 'X', email: 'admin1@example.local', password: 'member-pass-1234', group: '1' } })).status, 409);
 });
