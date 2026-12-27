@@ -228,7 +228,31 @@ function createApp(db) {
       if (p === '/check-in' || p === '/admin/attendance' || p === '/admin/attendance/update' || p === '/admin/services/add' || p === '/admin/services/qr') {
         if (await handleAttendance({ p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, tabs, post1, esc, csrfField, sha, randomToken, QRCode, when, longDate, clock, stamp, today }) || res.writableEnded) return;
       }
-      if (p === '/check-in' || p === '/course' || p === '/course/finish' || p === '/profile') {
+      if (p === '/profile' && !post) {
+        if (!me) return go(res, '/login');
+        if (me.role !== 'member') return go(res, '/admin');
+        const g = Q('select name from groups where id=?', me.group_id);
+        const finished = Q('select count(*) n from member_course_progress where member_id=? and finished=1', me.id).n;
+        const percent = Math.round((finished / 22) * 100);
+        const msg = u0.searchParams.get('msg') === 'password' ? '<div class="success" role="status">Your password was changed.</div>' : '';
+        return send(res, 200, page('Profile', `${bar(me, '/profile')}<h1>Profile</h1>${msg}<div class="item"><span class="t">MEMBER INFORMATION</span><p>${esc(me.name)}</p><p>${esc(me.email)}</p><p>Group: ${esc(g ? g.name : 'Not assigned')}</p>${me.joined_at ? `<p>Joined: ${esc(stamp(me.joined_at))}</p>` : ''}</div><div class="item"><span class="t">COURSE PROGRESS</span><h2>${finished} of 22 sessions finished</h2><div class="progress-track" role="progressbar" aria-label="Course progress" aria-valuenow="${finished}" aria-valuemin="0" aria-valuemax="22"><span style="width:${percent}%"></span></div>${finished >= 22 ? '<a class="btn" href="/certificate">Download certificate</a>' : '<p>Your certificate unlocks when all 22 sessions are finished.</p>'}</div><h2>Change password</h2><form method="post" action="/profile/password">${csrfField(me.csrf_token)}<label>Current password<input name="current" type="password" autocomplete="current-password" required></label><label>New password (12 or more characters)<input name="password" type="password" autocomplete="new-password" minlength="12" required></label><label>Repeat new password<input name="confirm" type="password" autocomplete="new-password" minlength="12" required></label><button>Change password</button></form>`));
+      }
+      if (p === '/profile/password' && post) {
+        if (!me || me.role !== 'member') return deny(res);
+        if (overLimit('password|' + me.id, 5, 900e3)) return tooMany(res);
+        const fail = text => send(res, 400, page('Change password', `${bar(me, '/profile')}<h1>Password not changed</h1><p>${text}</p><p><a href="/profile">Back to profile</a></p>`));
+        const current = form.current || '', next = form.password || '';
+        if (!checkPw(current, me.pw)) return fail('Your current password is not correct.');
+        if (next.length < 12 || next.length > 200) return fail('Use 12 to 200 characters for the new password.');
+        if (next !== (form.confirm || '')) return fail('The two new passwords do not match.');
+        R('update users set pw=? where id=?', hashPw(next), me.id);
+        // Sign out every other device that still has a session.
+        const sid = /(?:^|; )sid=([a-f0-9]{64})/.exec(req.headers.cookie || '');
+        R('delete from sessions where user_id=? and token<>?', me.id, sha(sid[1]));
+        log(me.id, 'password_changed', 'own account');
+        return go(res, '/profile?msg=password');
+      }
+      if (p === '/check-in' || p === '/course' || p === '/course/finish') {
         if (!me) return go(res, '/login');
         if (me.role !== 'member') return go(res, '/admin');
         if (p === '/course/finish' && post) {
@@ -270,7 +294,6 @@ function createApp(db) {
         const content = {
           '/check-in': '<h1>Check in</h1><p>Service check-in will be available here. Check-in is optional and is not required to take the course.</p><div class="item"><span class="t">ATTENDANCE</span><p>No attendance records yet.</p></div>',
           '/course': courseContent,
-          '/profile': `<h1>Profile</h1><div class="item"><span class="t">MEMBER INFORMATION</span><p>${esc(me.name)}</p><p>${esc(me.email)}</p><p>Profile editing and certificates will be added after the requirements are confirmed.</p></div>`
         }[p];
         return send(res, 200, page(p.slice(1), `${bar(me, p)}${content}`));
       }

@@ -364,3 +364,19 @@ test('past services move to their own section and cannot get a check-in code', a
   assert.equal(r.status, 409);
   assert.ok(db.prepare('select id from services where id=?').get(id));
 });
+
+test('a member can see the profile and change the password', async () => {
+  const group = db.prepare("select id from groups where name='Group 1'").get().id;
+  db.prepare("insert into users(name,email,pw,group_id,role,status) values('Profile Person','profile@example.local',?,?,'member','approved')").run(require('./auth').hashPw('old-password-123'), group);
+  const member = await login('profile@example.local', 'old-password-123');
+  const other = await login('profile@example.local', 'old-password-123');
+  const html = await (await call('/profile', { cookie: member.cookie })).text();
+  assert.match(html, /Group: Group 1[\s\S]*0 of 22 sessions finished[\s\S]*Change password/);
+  const change = body => call('/profile/password', { cookie: member.cookie, body });
+  assert.equal((await change({ current: 'wrong', password: 'new-password-456', confirm: 'new-password-456' })).status, 400);
+  assert.equal((await change({ current: 'old-password-123', password: 'new-password-456', confirm: 'different-456789' })).status, 400);
+  assert.equal((await change({ current: 'old-password-123', password: 'new-password-456', confirm: 'new-password-456' })).status, 303);
+  assert.equal((await call('/profile', { cookie: member.cookie })).status, 200);
+  assert.equal((await call('/profile', { cookie: other.cookie })).status, 303);
+  assert.ok((await login('profile@example.local', 'new-password-456')).cookie);
+});
