@@ -342,3 +342,12 @@ test('the main admin can see and approve a request from any group', async () => 
   assert.equal(r.status, 303);
   assert.equal(status('g15@example.local'), 'approved');
 });
+
+test('dates, times and locations are shown in a readable form', async () => {
+  const group = db.prepare("select id from groups where name='Group 1'").get().id;
+  const admin = await login('admin1@example.local');
+  db.prepare("insert into services(group_id,name,service_date,service_time,venue,created_by) values(?,?,?,?,?,?)").run(group, 'Format check', '2027-01-01', '19:00', 'Church Hall', uid('admin1@example.local'));
+  const html = await (await call('/admin/attendance', { cookie: admin.cookie })).text();
+  assert.match(html, /Friday, January 1, 2027<br>Time: 7:00 PM/);
+  assert.match(html, /Location: Church Hall/);
+});

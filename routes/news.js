@@ -1,0 +1,64 @@
+'use strict';
+
+function createNewsRoute() {
+  return function handleNews(ctx, request) {
+    const { p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, tabs, post1, esc, today, longDate, stamp, newsCheck, upcoming, latest, evHtml, anHtml, errPage } = ctx;
+    const back = errs => errPage(errs).replace('href="/request"', 'href="/admin/news"');
+    const nid = value => /^\d+$/.test(value || '') ? Number(value) : -1;
+    if (p === '/news' && !post) {
+      if (!me) return go(res, '/login');
+      if (me.role !== 'member') return go(res, '/admin');
+      send(res, 200, page('News', `${bar(me, '/news')}<h1>News</h1><h2>Schedule</h2>${upcoming(me.group_id, 100).map(evHtml).join('') || '<p>Nothing scheduled yet.</p>'}<h2>Announcements</h2>${latest(me.group_id, 100).map(anHtml).join('') || '<p>No announcements yet.</p>'}`));
+      return true;
+    }
+    if (p === '/admin/news' && !post) {
+      if (!me) return go(res, '/login');
+      if (me.role !== 'group_admin') return deny(res);
+      const g = Q('select name from groups where id=?', me.group_id);
+      const t = tabs(p, [['/admin', 'Requests'], ['/admin/attendance', 'Attendance'], ['/admin/news', 'Announcements'], ['/admin/schedule', 'Schedule'], ['/admin/members', 'Members']]);
+      const msg = { saved: 'Saved.', deleted: 'Deleted.' }[u0.searchParams.get('msg')];
+      const ans = A("select * from news where group_id=? and kind='announcement' order by id desc", me.group_id);
+      const evs = A("select * from news where group_id=? and kind='event' order by event_date desc, event_time desc", me.group_id);
+      const row = x => `<div class="card"><span>${esc(x.title)}<br><span class="muted">${x.kind === 'event' ? esc(longDate(x.event_date)) + (x.event_date < today() ? ' (past)' : '') : 'Posted ' + esc(stamp(x.created_at))}</span></span><a class="btn pad" href="/admin/news/edit?id=${x.id}">Edit</a></div>`;
+      send(res, 200, page('News', `${bar(me)}<h1>News</h1><p>${esc(g.name)}</p>${t}${msg ? `<p><strong>${msg}</strong></p>` : ''}<h2>Post an announcement</h2><form method="post" action="/admin/news/add"><input type="hidden" name="kind" value="announcement"><label>Title<input name="title" required maxlength="120"></label><label>Message<textarea name="body" required maxlength="2000"></textarea></label><button>Post</button></form><h2>Add to the schedule</h2><form method="post" action="/admin/news/add"><input type="hidden" name="kind" value="event"><label>Title<input name="title" required maxlength="120"></label><label>Date<input name="date" type="date" required></label><label>Time<input name="time" type="time"></label><label>Location<input name="place" maxlength="120"></label><label>Notes<textarea name="body" maxlength="1000"></textarea></label><button>Add</button></form><h2>Announcements</h2>${ans.map(row).join('') || '<p>None yet.</p>'}<h2>Schedule</h2>${evs.map(row).join('') || '<p>None yet.</p>'}`));
+      return true;
+    }
+    if (p === '/admin/news/add' && post) {
+      if (!me || me.role !== 'group_admin') return deny(res);
+      const kind = form.kind;
+      if (kind !== 'announcement' && kind !== 'event') return send(res, 400, page('Check details', '<p>Unknown type.</p>'));
+      const { errs, v } = newsCheck(kind, form);
+      if (errs.length) return send(res, 400, page('Check details', `<h1>Please fix this</h1>${errs.map(x => `<p>${esc(x)}</p>`).join('')}`));
+      const id = Number(R('insert into news(group_id,kind,title,body,place,event_date,event_time,created_by) values(?,?,?,?,?,?,?,?)', me.group_id, kind, v.title, v.body, v.place, v.date, v.time, me.id).lastInsertRowid);
+      log(me.id, 'news_created', `${kind} ${id}`); go(res, '/admin/news?msg=saved'); return true;
+    }
+    if (p === '/admin/news/edit' && !post) {
+      if (!me) return go(res, '/login');
+      if (me.role !== 'group_admin') return deny(res);
+      const n = Q('select * from news where id=? and group_id=?', nid(u0.searchParams.get('id')), me.group_id);
+      if (!n) return send(res, 404, page('Not found', '<p>Not found.</p>'));
+      const ev = n.kind === 'event';
+      send(res, 200, page('Edit', `${bar(me)}<h1>Edit ${ev ? 'schedule entry' : 'announcement'}</h1><form method="post" action="/admin/news/edit"><input type="hidden" name="id" value="${n.id}"><label>Title<input name="title" required maxlength="120" value="${esc(n.title)}"></label>${ev ? `<label>Date<input name="date" type="date" required value="${esc(n.event_date)}"></label><label>Time<input name="time" type="time" value="${esc(n.event_time)}"></label><label>Location<input name="place" maxlength="120" value="${esc(n.place)}"></label>` : ''}<label>${ev ? 'Notes' : 'Message'}<textarea name="body" maxlength="2000"${ev ? '' : ' required'}>${esc(n.body)}</textarea></label><button>Save</button></form><h2>Delete</h2><p>Deleting removes it for everyone in your group.</p>${post1('/admin/news/delete', { id: n.id }, 'Delete', 'danger', me.csrf_token)}<a class="btn" href="/admin/news">Cancel</a>`));
+      return true;
+    }
+    if (p === '/admin/news/edit' && post) {
+      if (!me || me.role !== 'group_admin') return deny(res);
+      const id = nid(form.id), n = Q('select * from news where id=? and group_id=?', id, me.group_id);
+      if (!n) return send(res, 404, page('Not found', '<p>Not found.</p>'));
+      const { errs, v } = newsCheck(n.kind, form);
+      if (errs.length) return send(res, 400, page('Check details', `<h1>Please fix this</h1>${errs.map(x => `<p>${esc(x)}</p>`).join('')}`));
+      R('update news set title=?,body=?,place=?,event_date=?,event_time=?,updated_at=current_timestamp where id=? and group_id=?', v.title, v.body, v.place, v.date, v.time, id, me.group_id);
+      log(me.id, 'news_edited', `${n.kind} ${id}`); go(res, '/admin/news?msg=saved'); return true;
+    }
+    if (p === '/admin/news/delete' && post) {
+      if (!me || me.role !== 'group_admin') return deny(res);
+      const id = nid(form.id), n = Q('select kind from news where id=? and group_id=?', id, me.group_id);
+      if (!n) return send(res, 404, page('Not found', '<p>Not found.</p>'));
+      R('delete from news where id=? and group_id=?', id, me.group_id);
+      log(me.id, 'news_deleted', `${n.kind} ${id}`); go(res, '/admin/news?msg=deleted'); return true;
+    }
+    return false;
+  };
+}
+
+module.exports = { createNewsRoute };
