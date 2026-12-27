@@ -8,11 +8,15 @@ async function handleCourse(ctx) {
       if (me.role !== 'member') return deny(res);
       const finished = Q('select count(*) n from member_course_progress where member_id=? and finished=1', me.id).n;
       if (finished < 22) return send(res, 403, page('Certificate unavailable', `<div class="state-card error-state"><span class="t">CERTIFICATE LOCKED</span><h1>Complete all 22 sessions first</h1><p>You have completed ${finished} of 22 sessions.</p><a class="btn" href="/course">Return to course</a></div>`));
-      const reference = `ACTS-${new Date().getFullYear()}-${String(me.id).padStart(4, '0')}`;
-      const doc = new PDFDocument({ size: 'A4', margin: 54 });
+      // The course is complete when the last of the 22 sessions was finished (shown in Saudi time).
+    const last = Q('select max(finished_at) at from member_course_progress where member_id=? and finished=1', me.id).at;
+    const completed = last ? new Date(String(last).replace(' ', 'T') + 'Z') : new Date();
+    const completedOn = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Riyadh', year: 'numeric', month: 'long', day: 'numeric' }).format(completed);
+    const reference = `ACTS-${new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Riyadh', year: 'numeric' }).format(completed)}-${String(me.id).padStart(4, '0')}`;
+      const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 0 });
       const chunks = [];
       doc.on('data', chunk => chunks.push(chunk));
-      await new Promise(resolve => { doc.on('end', resolve); resolveCertificate(doc, me, reference); });
+      await new Promise(resolve => { doc.on('end', resolve); resolveCertificate(doc, me, reference, completedOn); });
       const pdf = Buffer.concat(chunks);
       res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="acts-certificate-${reference}.pdf"`, 'Content-Length': pdf.length, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
       return res.end(pdf);

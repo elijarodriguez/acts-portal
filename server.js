@@ -14,20 +14,51 @@ const { handleCourse } = require('./routes/course');
 const { handleAdmin } = require('./routes/admin');
 const { createAttendanceRoute } = require('./routes/attendance');
 
-function resolveCertificate(doc, member, reference) {
+// Landscape award layout. Positions are fixed so the certificate is always one page.
+function resolveCertificate(doc, member, reference, completedOn) {
+  const navy = '#10233D', gold = '#B08D24', grey = '#4A5260';
+  const { width, height } = doc.page;
+  const centered = (text, y, size, color, font = 'Times-Roman', options = {}) => doc.font(font).fontSize(size).fillColor(color).text(text, 0, y, { width, align: 'center', lineBreak: false, ...options });
+
+  doc.rect(0, 0, width, height).fill('#FFFDF6');
+  doc.lineWidth(10).rect(22, 22, width - 44, height - 44).stroke(navy);
+  doc.lineWidth(2).rect(36, 36, width - 72, height - 72).stroke(gold);
+  doc.lineWidth(.75).rect(43, 43, width - 86, height - 86).stroke(gold);
+  for (const [x, y] of [[36, 36], [width - 36, 36], [36, height - 36], [width - 36, height - 36]]) doc.polygon([x, y - 12], [x + 12, y], [x, y + 12], [x - 12, y]).fill(gold);
+
   const logo = __dirname + '/acts_logo.png';
-  if (fs.existsSync(logo)) doc.image(logo, 54, 48, { fit: [90, 90], align: 'center' });
-  doc.fontSize(26).fillColor('#10233D').text('A.C.T.S.', 0, 70, { align: 'center' });
-  doc.fontSize(11).fillColor('#B08D24').text('ALLIANCE OF CHRISTIAN TEAMS IN SAUDI ARABIA', { align: 'center' });
-  doc.moveDown(4).fontSize(28).fillColor('#10233D').text('CERTIFICATE OF COMPLETION', { align: 'center' });
-  doc.moveDown(1).fontSize(14).fillColor('#333333').text('This certificate is presented to', { align: 'center' });
-  doc.moveDown(.5).fontSize(30).fillColor('#10233D').text(member.name, { align: 'center' });
-  doc.moveDown(1).fontSize(14).fillColor('#333333').text('for successfully completing all 22 sessions of the', { align: 'center' });
-  doc.moveDown(.5).fontSize(20).fillColor('#10233D').text('A.C.T.S. Online Christian Leadership Course', { align: 'center' });
-  doc.moveDown(2).fontSize(11).fillColor('#555555').text(`Completion date: ${new Date().toISOString().slice(0, 10)}`, { align: 'center' });
-  doc.text(`Certificate reference: ${reference}`, { align: 'center' });
-  doc.moveDown(4).fontSize(13).fillColor('#10233D').text('Sample Administrator', { align: 'center' });
-  doc.fontSize(11).fillColor('#555555').text('Main Administrator (demo signatory)', { align: 'center' });
+  if (fs.existsSync(logo)) doc.image(logo, width / 2 - 35, 58, { fit: [70, 70], align: 'center' });
+  centered('ALLIANCE OF CHRISTIAN TEAMS IN SAUDI ARABIA', 138, 11, gold, 'Times-Bold', { characterSpacing: 2 });
+  centered('Certificate of Completion', 164, 40, navy, 'Times-Bold');
+  centered('This certificate is proudly presented to', 228, 15, grey, 'Times-Italic');
+
+  let size = 38;
+  doc.font('Times-BoldItalic');
+  while (size > 18 && doc.fontSize(size).widthOfString(member.name) > width - 160) size -= 1;
+  centered(member.name, 258 + (38 - size) / 2, size, navy, 'Times-BoldItalic');
+  doc.lineWidth(1.5).moveTo(180, 310).lineTo(width - 180, 310).stroke(gold);
+
+  centered('for faithfully completing all 22 sessions of the', 328, 14, grey);
+  centered('A.C.T.S. Online Christian Leadership Course', 350, 22, navy, 'Times-Bold');
+  centered('By His Grace, Our Jobs, For His Glory', 384, 12, gold, 'Times-Italic');
+
+  const column = (x, value, label) => {
+    doc.font('Times-Roman').fontSize(13).fillColor(navy).text(value, x, 452, { width: 200, align: 'center', lineBreak: false });
+    doc.lineWidth(1).moveTo(x, 472).lineTo(x + 200, 472).stroke(navy);
+    doc.fontSize(11).fillColor(grey).text(label, x, 479, { width: 200, align: 'center', lineBreak: false });
+  };
+  column(90, completedOn, 'Date of completion');
+  column(width - 290, '', 'Main Administrator');
+
+  const sx = width / 2, sy = 458;
+  doc.polygon([sx - 22, sy + 20], [sx - 34, sy + 68], [sx - 18, sy + 58], [sx - 8, sy + 72], [sx - 2, sy + 28]).fill(navy);
+  doc.polygon([sx + 22, sy + 20], [sx + 34, sy + 68], [sx + 18, sy + 58], [sx + 8, sy + 72], [sx + 2, sy + 28]).fill(navy);
+  doc.circle(sx, sy, 37).fill(gold);
+  doc.lineWidth(1.5).circle(sx, sy, 31).stroke('#FFFDF6');
+  doc.font('Times-Bold').fontSize(20).fillColor('#FFFDF6').text('22', sx - 30, sy - 16, { width: 60, align: 'center', lineBreak: false });
+  doc.fontSize(7).text('SESSIONS', sx - 30, sy + 8, { width: 60, align: 'center', lineBreak: false });
+
+  centered(`Certificate reference: ${reference}`, 535, 9, grey);
   doc.end();
 }
 
