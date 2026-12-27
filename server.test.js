@@ -380,3 +380,15 @@ test('a member can see the profile and change the password', async () => {
   assert.equal((await call('/profile', { cookie: other.cookie })).status, 303);
   assert.ok((await login('profile@example.local', 'new-password-456')).cookie);
 });
+
+test('the main admin can remove a group admin, and others cannot', async () => {
+  const group = db.prepare("select id from groups where name='Group 1'").get().id;
+  const id = Number(db.prepare("insert into users(name,email,pw,group_id,role,status) values('Old Leader','leader@example.local',?,?,'group_admin','approved')").run(require('./auth').hashPw('leader-pass-123'), group).lastInsertRowid);
+  const leader = await login('leader@example.local', 'leader-pass-123');
+  assert.equal((await call('/admin/remove-admin', { cookie: leader.cookie, body: { id: String(id) } })).status, 403);
+  const main = await login('main@example.local');
+  assert.equal((await call('/admin/remove-admin?id=' + id, { cookie: main.cookie })).status, 200);
+  assert.equal((await call('/admin/remove-admin', { cookie: main.cookie, body: { id: String(id) } })).status, 303);
+  assert.equal(db.prepare('select role from users where id=?').get(id).role, 'member');
+  assert.equal(db.prepare('select count(*) n from sessions where user_id=?').get(id).n, 0);
+});

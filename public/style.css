@@ -48,3 +48,4 @@ button{min-height:46px;padding:0 18px;border:0;border-radius:10px;background:#D3
 .composer textarea{min-height:100px;border:0;background:transparent;resize:vertical;padding:6px 4px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chip{flex:1 1 140px;min-width:0;font-size:12px;color:#B9C2CE;background:#0B1626;border:1px solid #6B6244;border-radius:12px;padding:6px 10px;gap:2px}.chip-wide{flex-basis:100%}.chip input{width:100%;min-width:0;min-height:36px;border:0;padding:0;background:transparent}
 .composer-actions{display:flex;justify-content:flex-end;border-top:1px solid #6B6244;padding-top:10px}.composer-actions button{min-width:110px;border-radius:999px}
+[hidden]{display:none!important}
