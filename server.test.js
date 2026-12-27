@@ -332,3 +332,44 @@ test('course QR generation is restricted and points to the selected session', as
   r = await call('/admin/course/qr?session=3', { cookie: member.cookie });
   assert.equal(r.status, 403);
 });
+
+test('production creates no demo logins and takes the main admin from settings', () => {
+  const prod = openDb(':memory:');
+  seed(prod, { production: true, adminEmail: '', adminPassword: '' });
+  assert.equal(prod.prepare('select count(*) n from users').get().n, 0);
+  assert.equal(prod.prepare('select count(*) n from groups').get().n, 15);
+  seed(prod, { production: true, adminEmail: 'owner@example.com', adminPassword: 'a-long-test-password' });
+  seed(prod, { production: true, adminEmail: 'second@example.com', adminPassword: 'a-long-test-password' });
+  assert.deepEqual(prod.prepare('select email,role from users').all().map(u => [u.email, u.role]), [['owner@example.com', 'main_admin']]);
+});
+
+test('production switches off demo accounts left in an existing database', () => {
+  const old = openDb(':memory:');
+  seed(old, { production: false });
+  seed(old, { production: true, adminEmail: 'owner@example.com', adminPassword: 'a-long-test-password' });
+  assert.equal(old.prepare("select count(*) n from users where status='approved' and email like '%@example.local'").get().n, 0);
+  assert.ok(old.prepare("select 1 from users where email='owner@example.com' and role='main_admin'").get());
+});
+
+test('the main admin can approve a request from any group', async () => {
+  const g = db.prepare("select id from groups where name='Group 15'").get().id;
+  await call('/request', { body: { name: 'Fifteen', email: 'g15@example.local', password: 'member-pass-1234', group: String(g) } });
+  const admin = await login('main@example.local');
+  assert.match(await (await call('/admin', { cookie: admin.cookie })).text(), /g15@example\.local/);
+  const r = await call('/admin/decide', { cookie: admin.cookie, body: { id: String(uid('g15@example.local')), decision: 'approve' } });
+  assert.equal(r.status, 303);
+  assert.equal(status('g15@example.local'), 'approved');
+});
+
+test('a rejected account cannot be taken over with a new password', async () => {
+  db.prepare("update users set status='rejected' where email='g15@example.local'").run();
+  const r = await call('/request', { body: { name: 'Intruder', email: 'g15@example.local', password: 'different-pass-999', group: '1' } });
+  assert.equal(r.status, 409);
+  assert.equal(status('g15@example.local'), 'rejected');
+});
+
+test('repeated signups are limited', async () => {
+  let last;
+  for (let i = 0; i < 31; i++) last = await call('/request', { body: { name: '', email: 'x', password: 'x', group: '1' } });
+  assert.equal(last.status, 429);
+});
