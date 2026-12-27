@@ -197,7 +197,7 @@ test('main admin can view the audit log, but members cannot', async () => {
 
 test('QR attendance accepts a valid group token and rejects invalid reuse or access', async () => {
   const group1 = gid('Group 1');
-  const serviceId = Number(db.prepare('insert into services(group_id,name,service_date,service_time,venue,created_by) values(?,?,?,?,?,?)').run(group1, 'Test service', '2026-12-24', '15:45', 'Test venue', uid('admin1@example.local')).lastInsertRowid);
+  const serviceId = Number(db.prepare('insert into services(group_id,name,service_date,service_time,venue,created_by) values(?,?,?,?,?,?)').run(group1, 'Test service', '2099-12-24', '15:45', 'Test venue', uid('admin1@example.local')).lastInsertRowid);
   const token = crypto.randomBytes(32).toString('hex');
   db.prepare('insert into qr_tokens(service_id,token_hash,created_at,expires_at) values(?,?,?,?)').run(serviceId, sha(token), Date.now(), Date.now() + 1800000);
   const memberCookie = (await login('n1@example.local', 'member-pass-1234')).cookie;
@@ -211,12 +211,12 @@ test('QR attendance accepts a valid group token and rejects invalid reuse or acc
   const otherMemberCookie = (await login('n2@example.local', 'member-pass-1234')).cookie;
   assert.equal((await call(checkInUrl, { cookie: otherMemberCookie })).status, 400);
 
-  const expiredServiceId = Number(db.prepare('insert into services(group_id,name,service_date,created_by) values(?,?,?,?)').run(group1, 'Expired service', '2026-12-24', uid('admin1@example.local')).lastInsertRowid);
+  const expiredServiceId = Number(db.prepare('insert into services(group_id,name,service_date,created_by) values(?,?,?,?)').run(group1, 'Expired service', '2099-12-24', uid('admin1@example.local')).lastInsertRowid);
   const expiredToken = crypto.randomBytes(32).toString('hex');
   db.prepare('insert into qr_tokens(service_id,token_hash,created_at,expires_at) values(?,?,?,?)').run(expiredServiceId, sha(expiredToken), Date.now() - 1800000, Date.now() - 1);
   assert.equal((await call(`/check-in?service=${expiredServiceId}&token=${expiredToken}`, { cookie: memberCookie })).status, 400);
 
-  const revokedServiceId = Number(db.prepare('insert into services(group_id,name,service_date,created_by) values(?,?,?,?)').run(group1, 'Revoked service', '2026-12-24', uid('admin1@example.local')).lastInsertRowid);
+  const revokedServiceId = Number(db.prepare('insert into services(group_id,name,service_date,created_by) values(?,?,?,?)').run(group1, 'Revoked service', '2099-12-24', uid('admin1@example.local')).lastInsertRowid);
   const revokedToken = crypto.randomBytes(32).toString('hex');
   db.prepare('insert into qr_tokens(service_id,token_hash,created_at,expires_at,revoked_at) values(?,?,?,?,?)').run(revokedServiceId, sha(revokedToken), Date.now(), Date.now() + 1800000, Date.now());
   assert.equal((await call(`/check-in?service=${revokedServiceId}&token=${revokedToken}`, { cookie: memberCookie })).status, 400);
@@ -224,7 +224,7 @@ test('QR attendance accepts a valid group token and rejects invalid reuse or acc
   const removedCookie = await member('removed@example.local', 'Group 1', 'admin1@example.local');
   const removedId = uid('removed@example.local');
   assert.equal((await call('/admin/remove', { cookie: (await login('admin1@example.local')).cookie, body: { id: String(removedId) } })).status, 303);
-  const removedServiceId = Number(db.prepare('insert into services(group_id,name,service_date,created_by) values(?,?,?,?)').run(group1, 'Removed member service', '2026-12-24', uid('admin1@example.local')).lastInsertRowid);
+  const removedServiceId = Number(db.prepare('insert into services(group_id,name,service_date,created_by) values(?,?,?,?)').run(group1, 'Removed member service', '2099-12-24', uid('admin1@example.local')).lastInsertRowid);
   const removedToken = crypto.randomBytes(32).toString('hex');
   db.prepare('insert into qr_tokens(service_id,token_hash,created_at,expires_at) values(?,?,?,?)').run(removedServiceId, sha(removedToken), Date.now(), Date.now() + 1800000);
   assert.equal((await call(`/check-in?service=${removedServiceId}&token=${removedToken}`, { cookie: removedCookie })).status, 303);
@@ -232,7 +232,7 @@ test('QR attendance accepts a valid group token and rejects invalid reuse or acc
 
 test('attendance dashboard toggles manual status and keeps changes group-scoped', async () => {
   const group1 = gid('Group 1');
-  const serviceId = Number(db.prepare('insert into services(group_id,name,service_date,created_by) values(?,?,?,?)').run(group1, 'Manual attendance service', '2026-12-25', uid('admin1@example.local')).lastInsertRowid);
+  const serviceId = Number(db.prepare('insert into services(group_id,name,service_date,created_by) values(?,?,?,?)').run(group1, 'Manual attendance service', '2099-12-25', uid('admin1@example.local')).lastInsertRowid);
   const adminCookie = (await login('admin1@example.local')).cookie;
   const memberId = uid('n1@example.local');
   const otherMemberId = uid('n2@example.local');
@@ -350,4 +350,15 @@ test('dates, times and locations are shown in a readable form', async () => {
   const html = await (await call('/admin/attendance', { cookie: admin.cookie })).text();
   assert.match(html, /Friday, January 1, 2027<br>Time: 7:00 PM/);
   assert.match(html, /Location: Church Hall/);
+});
+
+test('past services move to their own section and cannot get a check-in code', async () => {
+  const group = db.prepare("select id from groups where name='Group 1'").get().id;
+  const id = Number(db.prepare('insert into services(group_id,name,service_date,created_by) values(?,?,?,?)').run(group, 'Old gathering', '2020-01-05', uid('admin1@example.local')).lastInsertRowid);
+  const admin = await login('admin1@example.local');
+  const html = await (await call('/admin/attendance', { cookie: admin.cookie })).text();
+  assert.match(html, /Past services \(\d+\)[\s\S]*Old gathering/);
+  const r = await call('/admin/services/qr', { cookie: admin.cookie, body: { id: String(id) } });
+  assert.equal(r.status, 409);
+  assert.ok(db.prepare('select id from services where id=?').get(id));
 });
