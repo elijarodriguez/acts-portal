@@ -8,6 +8,8 @@ const { openDb, seed } = require('./db');
 const { sha, hashPw, checkPw, randomToken, createAuth } = require('./auth');
 const { createStorage } = require('./storage');
 const { createCourseRepository } = require('./repositories/course-repository');
+const { createNewsRoute } = require('./routes/news');
+const { createAttendanceRoute } = require('./routes/attendance');
 
 function resolveCertificate(doc, member, reference) {
   const logo = __dirname + '/acts_logo.png';
@@ -33,6 +35,8 @@ function createApp(db) {
   const auth = createAuth(db, Q);
   const storage = createStorage(undefined, { forceLocal: db && db.constructor && db.constructor.name === 'DatabaseSync' });
   const courseRepo = createCourseRepository(db);
+  const handleNews = createNewsRoute();
+  const handleAttendance = createAttendanceRoute();
   const hits = new Map();
   const overLimit = (key, max, windowMs) => { const now = Date.now(); let entry = hits.get(key); if (!entry || entry.until <= now) hits.set(key, entry = { n: 0, until: now + windowMs }); return ++entry.n > max; };
   const clientIp = req => (process.env.NODE_ENV === 'production' && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress;
@@ -221,6 +225,9 @@ function createApp(db) {
         return send(res, 200, page('Home', `${bar(me, '/home')}<h1>Welcome back, ${esc(me.name)}</h1><p>${esc(g && g.name)}</p>${serviceCard}${announcementCard}${courseCard}<div class="item"><span class="t">OUR PHILOSOPHY</span><h2>By His Grace, Our Jobs, For His Glory</h2></div><a class="btn" href="/news">See all group news</a>`));
       }
 
+      if (p === '/check-in' || p === '/admin/attendance' || p === '/admin/attendance/update' || p === '/admin/services/add' || p === '/admin/services/qr') {
+        if (await handleAttendance({ p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, tabs, post1, esc, csrfField, sha, randomToken, QRCode, when, longDate, clock, stamp }) || res.writableEnded) return;
+      }
       if (p === '/check-in' && !post) {
         if (!me) return go(res, '/login');
         if (me.role !== 'member') return go(res, '/admin');
@@ -426,6 +433,12 @@ function createApp(db) {
         const vals = [['A', "ALIGN WITH GOD'S WORD", 'We uphold the Bible as the final authority for our faith, teaching, character, and ministry.'], ['C', 'CONNECT IN CHRISTLIKE UNITY', 'We pursue love, fellowship, humility, and cooperation, serving together as one body in Christ.'], ['T', 'TRAIN TO EQUIP FAITHFUL DISCIPLES', 'We strengthen churches, develop servant leaders, and equip every believer for spiritual growth and disciple-making.'], ['S', 'SEND TO PROCLAIM AND MULTIPLY', 'We empower every believer through the Holy Spirit to proclaim the Gospel, make disciples, and multiply faithful witnesses throughout the nations.']];
         const goals = ['Open Communication and Accountability', 'Leadership Journey', 'Discipleship Journey'];
         return send(res, 200, page('About', `${bar(me, '/about')}<h1>About A.C.T.S.</h1><div class="item"><span class="t">VISION</span><p>The Alliance of Christian Teams in Saudi Arabia, otherwise known as A.C.T.S. sending out armies of missionaries to reach the unreached in the Middle East, and in the Continent of Asia, especially in the Philippines and Beyond for the Lord Jesus Christ, as the waters cover the sea.</p></div><div class="item"><span class="t">MISSION</span><p>Uniting small churches. While equipping them for ministries. To plant more churches, And further building and strengthening up the body of Christ for the Evangelization of the Philippines of the Continent of Asia, of the Middle East and Beyond.</p></div><div class="item"><span class="t">OUR PHILOSOPHY</span><p>By His Grace, Our Jobs, For His Glory</p></div><h2>Core values</h2>${vals.map(v => `<div class="item vals"><span class="num">${v[0]}</span><div><span class="t">${esc(v[1])}</span><p>${esc(v[2])}</p></div></div>`).join('')}<h2>2027 goals</h2>${goals.map((x, i) => `<div class="item vals"><span class="num">${i + 1}</span><h2>${esc(x)}</h2></div>`).join('')}`));
+      }
+      if (p === '/news' || p.startsWith('/admin/news')) {
+        if (handleNews({ p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, tabs, post1, esc, today, longDate, stamp, newsCheck, upcoming, latest, evHtml, anHtml, errPage }) || res.writableEnded) return;
+      }
+      if (p === '/check-in' || p === '/admin/attendance' || p === '/admin/attendance/update' || p === '/admin/services/add' || p === '/admin/services/qr') {
+        if (await handleAttendance({ p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, tabs, post1, esc, csrfField, sha, randomToken, QRCode, when, longDate, clock, stamp })) return;
       }
       const back = errs => errPage(errs).replace('href="/request"', 'href="/admin/news"');
       const nid = v => /^\d+$/.test(v || '') ? Number(v) : -1;
