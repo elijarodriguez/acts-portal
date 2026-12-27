@@ -35,7 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!list) return;
     search.addEventListener('input', () => {
       const query = search.value.trim().toLowerCase();
-      list.querySelectorAll('.attendance-member').forEach(card => {
+      list.querySelectorAll('.attendance-member, .searchable').forEach(card => {
         card.hidden = query && !card.textContent.toLowerCase().includes(query);
       });
     });
@@ -97,5 +97,22 @@ document.addEventListener('DOMContentLoaded', () => {
     print.textContent = 'Print code';
     print.addEventListener('click', () => window.print());
     card.append(print);
+  });
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('[data-option-search]').forEach(search => {
+    const select = document.querySelector(search.dataset.optionSearch);
+    if (!select) return;
+    const original = [...select.children].map(node => node.cloneNode(true));
+    search.addEventListener('input', () => {
+      const query = search.value.trim().toLowerCase();
+      select.replaceChildren(...original.map(node => {
+        const copy = node.cloneNode(true);
+        if (copy.tagName === 'OPTGROUP') [...copy.children].forEach(option => { if (!option.textContent.toLowerCase().includes(query)) option.remove(); });
+        return copy;
+      }).filter(node => node.tagName !== 'OPTGROUP' || node.children.length));
+      select.selectedIndex = 0;
+    });
   });
 });

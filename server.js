@@ -9,22 +9,56 @@ const { sha, hashPw, checkPw, randomToken, createAuth } = require('./auth');
 const { createStorage } = require('./storage');
 const { createCourseRepository } = require('./repositories/course-repository');
 const { createNewsRoute } = require('./routes/news');
+const { handleAccounts } = require('./routes/accounts');
+const { handleCourse } = require('./routes/course');
+const { handleAdmin } = require('./routes/admin');
 const { createAttendanceRoute } = require('./routes/attendance');
 
-function resolveCertificate(doc, member, reference) {
+// Landscape award layout. Positions are fixed so the certificate is always one page.
+function resolveCertificate(doc, member, reference, completedOn) {
+  const navy = '#10233D', gold = '#B08D24', grey = '#4A5260';
+  const { width, height } = doc.page;
+  const centered = (text, y, size, color, font = 'Times-Roman', options = {}) => doc.font(font).fontSize(size).fillColor(color).text(text, 0, y, { width, align: 'center', lineBreak: false, ...options });
+
+  doc.rect(0, 0, width, height).fill('#FFFDF6');
+  doc.lineWidth(10).rect(22, 22, width - 44, height - 44).stroke(navy);
+  doc.lineWidth(2).rect(36, 36, width - 72, height - 72).stroke(gold);
+  doc.lineWidth(.75).rect(43, 43, width - 86, height - 86).stroke(gold);
+  for (const [x, y] of [[36, 36], [width - 36, 36], [36, height - 36], [width - 36, height - 36]]) doc.polygon([x, y - 12], [x + 12, y], [x, y + 12], [x - 12, y]).fill(gold);
+
   const logo = __dirname + '/acts_logo.png';
-  if (fs.existsSync(logo)) doc.image(logo, 54, 48, { fit: [90, 90], align: 'center' });
-  doc.fontSize(26).fillColor('#10233D').text('A.C.T.S.', 0, 70, { align: 'center' });
-  doc.fontSize(11).fillColor('#B08D24').text('ALLIANCE OF CHRISTIAN TEAMS IN SAUDI ARABIA', { align: 'center' });
-  doc.moveDown(4).fontSize(28).fillColor('#10233D').text('CERTIFICATE OF COMPLETION', { align: 'center' });
-  doc.moveDown(1).fontSize(14).fillColor('#333333').text('This certificate is presented to', { align: 'center' });
-  doc.moveDown(.5).fontSize(30).fillColor('#10233D').text(member.name, { align: 'center' });
-  doc.moveDown(1).fontSize(14).fillColor('#333333').text('for successfully completing all 22 sessions of the', { align: 'center' });
-  doc.moveDown(.5).fontSize(20).fillColor('#10233D').text('A.C.T.S. Online Christian Leadership Course', { align: 'center' });
-  doc.moveDown(2).fontSize(11).fillColor('#555555').text(`Completion date: ${new Date().toISOString().slice(0, 10)}`, { align: 'center' });
-  doc.text(`Certificate reference: ${reference}`, { align: 'center' });
-  doc.moveDown(4).fontSize(13).fillColor('#10233D').text('Sample Administrator', { align: 'center' });
-  doc.fontSize(11).fillColor('#555555').text('Main Administrator (demo signatory)', { align: 'center' });
+  if (fs.existsSync(logo)) doc.image(logo, width / 2 - 35, 58, { fit: [70, 70], align: 'center' });
+  centered('ALLIANCE OF CHRISTIAN TEAMS IN SAUDI ARABIA', 138, 11, gold, 'Times-Bold', { characterSpacing: 2 });
+  centered('Certificate of Completion', 164, 40, navy, 'Times-Bold');
+  centered('This certificate is proudly presented to', 228, 15, grey, 'Times-Italic');
+
+  let size = 38;
+  doc.font('Times-BoldItalic');
+  while (size > 18 && doc.fontSize(size).widthOfString(member.name) > width - 160) size -= 1;
+  centered(member.name, 258 + (38 - size) / 2, size, navy, 'Times-BoldItalic');
+  doc.lineWidth(1.5).moveTo(180, 310).lineTo(width - 180, 310).stroke(gold);
+
+  centered('for faithfully completing all 22 sessions of the', 328, 14, grey);
+  centered('A.C.T.S. Online Christian Leadership Course', 350, 22, navy, 'Times-Bold');
+  centered('By His Grace, Our Jobs, For His Glory', 384, 12, gold, 'Times-Italic');
+
+  const column = (x, value, label) => {
+    doc.font('Times-Roman').fontSize(13).fillColor(navy).text(value, x, 452, { width: 200, align: 'center', lineBreak: false });
+    doc.lineWidth(1).moveTo(x, 472).lineTo(x + 200, 472).stroke(navy);
+    doc.fontSize(11).fillColor(grey).text(label, x, 479, { width: 200, align: 'center', lineBreak: false });
+  };
+  column(90, completedOn, 'Date of completion');
+  column(width - 290, '', 'Main Administrator');
+
+  const sx = width / 2, sy = 458;
+  doc.polygon([sx - 22, sy + 20], [sx - 34, sy + 68], [sx - 18, sy + 58], [sx - 8, sy + 72], [sx - 2, sy + 28]).fill(navy);
+  doc.polygon([sx + 22, sy + 20], [sx + 34, sy + 68], [sx + 18, sy + 58], [sx + 8, sy + 72], [sx + 2, sy + 28]).fill(navy);
+  doc.circle(sx, sy, 37).fill(gold);
+  doc.lineWidth(1.5).circle(sx, sy, 31).stroke('#FFFDF6');
+  doc.font('Times-Bold').fontSize(20).fillColor('#FFFDF6').text('22', sx - 30, sy - 16, { width: 60, align: 'center', lineBreak: false });
+  doc.fontSize(7).text('SESSIONS', sx - 30, sy + 8, { width: 60, align: 'center', lineBreak: false });
+
+  centered(`Certificate reference: ${reference}`, 535, 9, grey);
   doc.end();
 }
 
@@ -99,301 +133,13 @@ function createApp(db) {
 
       if (p === '/') return go(res, me ? (me.role === 'member' ? '/home' : '/admin') : '/login');
 
-      if (p === '/request' && !post) {
-        const opts = A('select * from groups').map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
-        return send(res, 200, page('Request account', `<div class="auth-card"><span class="t">NEW MEMBER</span><h1>Request an account</h1><p>A group administrator must approve you before you can log in.</p><form method="post"><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Email<input name="email" type="email" required maxlength="200" autocomplete="email"></label><label>Password <span class="label-help">12 or more characters</span><span class="password-field"><input name="password" type="password" minlength="12" required autocomplete="new-password"></span></label><label>Your group<select name="group" required>${opts}</select></label><button>Send request</button></form><p class="auth-link"><a href="/login">Already approved? Log in</a></p></div>`));
-      }
-      if (p === '/request' && post) {
-        if (overLimit('signup|' + clientIp(req), 30, 3600e3) || overLimit('signup|all', 200, 3600e3)) return tooMany(res);
-        const name = (form.name || '').trim(), e = (form.email || '').trim().toLowerCase(), pw = form.password || '', g = form.group || '';
-        const errs = check(name, e, pw, g);
-        if (errs.length) return send(res, 400, errPage(errs));
-        const old = Q('select id,role,status,pw from users where email=?', e);
-        if (old && old.role !== 'member') return send(res, 409, page('Administrator account', adminSignup));
-        if (old && !(old.role === 'member' && (old.status === 'removed' || old.status === 'rejected'))) return send(res, 409, page('One account per email', dup));
-        if (old && !checkPw(pw, old.pw)) return send(res, 409, page('One account per email', dup));
-        if (old) {
-          R("update users set name=?,group_id=?,status='pending',requested_at=current_timestamp where id=?", name, Number(g), old.id);
-          R('delete from sessions where user_id=?', old.id);
-          log(old.id, 'account_requested_again', 'group ' + g);
-        } else {
-          const id = Number(R('insert into users(name,email,pw,group_id,requested_at) values(?,?,?,?,current_timestamp)', name, e, hashPw(pw), Number(g)).lastInsertRowid);
-          log(id, 'account_requested', 'group ' + g);
-        }
-        return send(res, 200, page('Request sent', '<h1>Request sent</h1><p>A group administrator will review it. You can log in once approved.</p>'));
-      }
-
-      if (p === '/login' && !post)
-        return send(res, 200, page('Log in', '<div class="auth-card"><span class="t">MEMBER PORTAL</span><h1>Welcome back</h1><p>Log in to access your group portal.</p><form method="post"><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<span class="password-field"><input name="password" type="password" required autocomplete="current-password"></span></label><button>Log in</button></form><p class="auth-note">New members need approval from their group administrator.</p><a class="btn" href="/request">Request an account</a></div>'));
-      if (p === '/login' && post) {
-        const e = (form.email || '').trim().toLowerCase(), key = e + '|' + req.socket.remoteAddress;
-        if (overLimit('login|' + clientIp(req), 100, 900e3)) return tooMany(res);
-        const attempt = auth.loginFailure(key);
-        if (attempt.limited) return send(res, 429, page('Too many attempts', '<p>Too many attempts. Please try again in a few minutes.</p>'));
-        const u = Q('select * from users where email=?', e);
-        if (!(u && checkPw(form.password || '', u.pw))) {
-          log(u && u.id, 'login_failed', e);
-          return send(res, 401, page('Log in', '<p>Wrong email or password.</p><p><a href="/login">Try again</a></p>'));
-        }
-        if (u.status === 'pending') return send(res, 403, page('Waiting', '<p>Your account is waiting for approval.</p>'));
-        if (u.status !== 'approved') return send(res, 403, page('Not active', '<p>This account is not active. Please contact your group admin.</p>'));
-        auth.clearLoginFailures(key);
-        const session = auth.createSession(u.id);
-        log(u.id, 'login', '');
-        return go(res, '/', { 'Set-Cookie': `sid=${session.token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800${process.env.NODE_ENV === 'production' ? '; Secure' : ''}` });
-      }
-      if (p === '/logout' && post) {
-        const m = /(?:^|; )sid=([a-f0-9]{64})/.exec(req.headers.cookie || '');
-        if (m) auth.removeSession(m[1]);
-        if (me) log(me.id, 'logout', '');
-        return go(res, '/login', { 'Set-Cookie': 'sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0' });
-      }
-
-      if (p === '/certificate' && !post) {
-        if (!me) return go(res, '/login');
-        if (me.role !== 'member') return deny(res);
-        const finished = Q('select count(*) n from member_course_progress where member_id=? and finished=1', me.id).n;
-        if (finished < 22) return send(res, 403, page('Certificate unavailable', `<div class="state-card error-state"><span class="t">CERTIFICATE LOCKED</span><h1>Complete all 22 sessions first</h1><p>You have completed ${finished} of 22 sessions.</p><a class="btn" href="/course">Return to course</a></div>`));
-        const reference = `ACTS-${new Date().getFullYear()}-${String(me.id).padStart(4, '0')}`;
-        const doc = new PDFDocument({ size: 'A4', margin: 54 });
-        const chunks = [];
-        doc.on('data', chunk => chunks.push(chunk));
-        await new Promise(resolve => { doc.on('end', resolve); resolveCertificate(doc, me, reference); });
-        const pdf = Buffer.concat(chunks);
-        res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="acts-certificate-${reference}.pdf"`, 'Content-Length': pdf.length, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
-        return res.end(pdf);
-      }
-
-      if (p === '/course/video' && !post) {
-        if (!me) return send(res, 401, page('Log in required', '<h1>Log in required</h1><p>Please log in to watch this session.</p>'));
-        if (me.role !== 'member') return deny(res);
-        const number = Number(u0.searchParams.get('session'));
-        const session = Q('select id,session_number,video_key from course_sessions where session_number=?', number);
-        if (!session || !Number.isInteger(number) || number < 1 || number > 22) return send(res, 404, page('Video not found', '<h1>Video not found</h1>'));
-        if (number > 1) {
-          const progress = Q('select count(*) n from member_course_progress mcp join course_sessions cs on cs.id=mcp.session_id where mcp.member_id=? and mcp.finished=1 and cs.session_number<?', me.id, number);
-          if (!progress || progress.n < number - 1) return send(res, 403, page('Session locked', `<h1>Session locked</h1><p>Finish Session ${number - 1} first.</p>`));
-        }
-        const filePath = storage.localPath(session.video_key);
-        if (storage.kind === 'supabase') return go(res, await storage.getPlaybackUrl(session.video_key));
-        if (!filePath) return send(res, 404, page('Video unavailable', '<h1>Video unavailable</h1><p>This demo video has not been uploaded yet.</p>'));
-        const stat = fs.statSync(filePath);
-        const range = req.headers.range;
-        const commonHeaders = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
-        if (range) {
-          const match = /^bytes=(\d*)-(\d*)$/.exec(range);
-          if (!match) return send(res, 416, page('Invalid video range', '<h1>Invalid video range</h1>'));
-          const start = match[1] ? Number(match[1]) : 0;
-          const requestedEnd = match[2] ? Number(match[2]) : stat.size - 1;
-          const end = Math.min(requestedEnd, stat.size - 1);
-          if (start >= stat.size || start > end) { res.writeHead(416, { 'Content-Range': `bytes */${stat.size}` }); return res.end(); }
-          res.writeHead(206, { ...commonHeaders, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${stat.size}` });
-          return fs.createReadStream(filePath, { start, end }).pipe(res);
-        }
-        res.writeHead(200, { ...commonHeaders, 'Content-Length': stat.size });
-        return fs.createReadStream(filePath).pipe(res);
-      }
-
-      if (p === '/course/download' && !post) {
-        if (!me) return send(res, 401, page('Log in required', '<h1>Log in required</h1><p>Please log in to download this session.</p>'));
-        if (me.role !== 'member') return deny(res);
-        const number = Number(u0.searchParams.get('session'));
-        const session = Q('select id,session_number,video_key from course_sessions where session_number=?', number);
-        if (!session || !Number.isInteger(number) || number < 1 || number > 22) return send(res, 404, page('Video not found', '<h1>Video not found</h1>'));
-        const progress = Q('select finished from member_course_progress where member_id=? and session_id=?', me.id, session.id);
-        if (!progress || !progress.finished) return send(res, 403, page('Download unavailable', `<div class="state-card error-state"><span class="t">DOWNLOAD UNAVAILABLE</span><h1>Finish Session ${number} first</h1><p>You can download this video after completing the session.</p><a class="btn" href="/course?session=${number}">Back to session</a></div>`));
-        const filePath = storage.localPath(session.video_key);
-        if (storage.kind === 'supabase') return go(res, await storage.getDownloadUrl(session.video_key));
-        if (!filePath) return send(res, 404, page('Video unavailable', '<h1>Video unavailable</h1><p>This video has not been uploaded yet.</p>'));
-        const stat = fs.statSync(filePath);
-        res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': stat.size, 'Content-Disposition': `attachment; filename="session-${number}.mp4"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
-        return fs.createReadStream(filePath).pipe(res);
-      }
-
-      if (p === '/home') {
-        if (!me) return go(res, '/login');
-        if (me.role !== 'member') return go(res, '/admin');
-        const g = Q('select name from groups where id=?', me.group_id);
-        const nextService = upcoming(me.group_id, 1)[0];
-        const announcement = latest(me.group_id, 1)[0];
-        const courseFinished = Q('select count(*) n from member_course_progress where member_id=? and finished=1', me.id).n;
-        const coursePercent = Math.round((courseFinished / 22) * 100);
-        const serviceCard = nextService ? `<div class="feature-card"><span class="t">NEXT SERVICE</span><h2>${esc(nextService.title)}</h2>${when(nextService.event_date, nextService.event_time, nextService.place)}</div>` : '<div class="feature-card"><span class="t">NEXT SERVICE</span><p>Nothing scheduled yet.</p></div>';
-        const announcementCard = announcement ? `<div class="feature-card"><span class="t">LATEST ANNOUNCEMENT</span><h2>${esc(announcement.title)}</h2><p class="pre">${esc(announcement.body)}</p><p class="muted">Posted ${esc(stamp(announcement.created_at))}</p></div>` : '<div class="feature-card"><span class="t">LATEST ANNOUNCEMENT</span><p>No announcements yet.</p></div>';
-        const certificateLink = courseFinished === 22 ? '<a class="btn" href="/certificate">Download certificate</a>' : '';
-        const courseCard = `<div class="feature-card course-progress-card"><span class="t">COURSE PROGRESS</span><h2>${courseFinished} of 22 sessions finished</h2><div class="course-progress-header"><span>${coursePercent}% complete</span><a href="/course">Open course</a></div><div class="progress-track" role="progressbar" aria-label="Course progress" aria-valuenow="${courseFinished}" aria-valuemin="0" aria-valuemax="22"><span style="width:${coursePercent}%"></span></div>${certificateLink}</div>`;
-        return send(res, 200, page('Home', `${bar(me, '/home')}<h1>Welcome back, ${esc(me.name)}</h1><p>${esc(g && g.name)}</p>${serviceCard}${announcementCard}${courseCard}<div class="item"><span class="t">OUR PHILOSOPHY</span><h2>By His Grace, Our Jobs, For His Glory</h2></div><a class="btn" href="/news">See all group news</a>`));
+      const ctx = { p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, tabs, post1, esc, csrfField, sha, hashPw, checkPw, auth, storage, courseRepo, overLimit, clientIp, tooMany, check, errPage, dup, adminSignup, today, stamp, upcoming, latest, when, fs, PDFDocument, QRCode, resolveCertificate };
+      for (const handle of [handleAccounts, handleCourse, handleAdmin]) {
+        if (await handle(ctx) !== false) return;
       }
 
       if (p === '/check-in' || p === '/admin/attendance' || p === '/admin/attendance/update' || p === '/admin/services/add' || p === '/admin/services/qr') {
         if (await handleAttendance({ p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, tabs, post1, esc, csrfField, sha, randomToken, QRCode, when, longDate, clock, stamp, today }) || res.writableEnded) return;
-      }
-      if (p === '/check-in' || p === '/course' || p === '/course/finish' || p === '/profile') {
-        if (!me) return go(res, '/login');
-        if (me.role !== 'member') return go(res, '/admin');
-        if (p === '/course/finish' && post) {
-          const number = Number(form.session);
-          const session = courseRepo.findByNumber(number);
-          if (!session || !Number.isInteger(number) || number < 1 || number > 22) return send(res, 404, page('Session not found', '<div class="state-card error-state"><h1>Session not found</h1></div>'));
-          if (number > 1) {
-            const progress = Q('select count(*) n from member_course_progress mcp join course_sessions cs on cs.id=mcp.session_id where mcp.member_id=? and mcp.finished=1 and cs.session_number=?', me.id, number - 1);
-            if (!progress || progress.n < 1) return send(res, 403, page('Session locked', `<div class="state-card error-state"><h1>Session locked</h1><p>Finish Session ${number - 1} first.</p><a class="btn" href="/course">Back to course</a></div>`));
-          }
-          courseRepo.markFinished(me.id, session.id);
-          log(me.id, 'course_session_finished', `session ${number}`);
-          return go(res, `/course?session=${number}&finished=1`);
-        }
-        if (p === '/course' && u0.searchParams.has('session')) {
-          const number = Number(u0.searchParams.get('session'));
-          if (!Number.isInteger(number) || number < 1 || number > 22) return send(res, 404, page('Session not found', `<div class="state-card error-state"><span class="t">SESSION NOT FOUND</span><h1>This session is unavailable</h1><p>Choose a session from the course list.</p><a class="btn" href="/course">Back to course</a></div>`));
-          const session = courseRepo.findByNumber(number);
-          const isFinished = courseRepo.isFinished(me.id, session.id);
-          const finishedBefore = Q('select count(*) n from member_course_progress mcp join course_sessions cs on cs.id=mcp.session_id where mcp.member_id=? and mcp.finished=1 and cs.session_number=?', me.id, number - 1);
-          if (number > 1 && finishedBefore.n < 1) return send(res, 403, page('Session locked', `${bar(me, '/course')}<div class="state-card course-locked-state"><span class="t">SESSION ${number} LOCKED</span><h1>Finish Session ${number - 1} first</h1><p>This session will open after you mark Session ${number - 1} as finished.</p><a class="btn" href="/course">Back to course</a></div>`));
-          const videoReady = storage.exists(session.video_key);
-          const videoPlayer = videoReady ? `<video class="course-video" controls preload="metadata" src="/course/video?session=${number}"></video>` : '<div class="video-placeholder"><span class="video-icon">▶</span><strong>Video player placeholder</strong><span>Add a demo video to the media directory to enable playback.</span></div>';
-          const downloadAction = isFinished ? `<a class="btn pad" href="/course/download?session=${number}">Download video</a>` : '<button class="ghost" disabled>Finish to download</button>';
-          const certificateAction = number === 22 && isFinished ? '<a class="btn certificate-action" href="/certificate">Download certificate</a>' : '';
-          return send(res, 200, page(`Session ${number}`, `${bar(me, '/course')}<div class="session-detail"><a class="back-link" href="/course">← All sessions</a><div class="session-heading"><span class="t">SESSION ${number} OF 22</span><h1>${esc(session.title)}</h1><p>${isFinished ? 'You have finished this session. You can rewatch it anytime.' : 'Watch this session, then mark it finished when you are ready.'}</p></div>${videoPlayer}<div class="session-actions"><form method="post" action="/course/finish"><input type="hidden" name="session" value="${number}"><button ${isFinished ? 'disabled' : ''}>${isFinished ? 'Finished' : 'Mark as finished'}</button></form>${downloadAction}</div>${certificateAction}<p class="muted session-note">${isFinished ? 'Rewatching does not change your progress.' : `Finish Session ${number} to unlock Session ${number + 1 <= 22 ? number + 1 : number}.`}</p></div>`));
-        }
-        const courseRows = courseRepo.listForMember(me.id);
-        const finishedCount = courseRows.filter(session => session.finished).length;
-        const courseSessions = courseRows.map(session => {
-          const number = session.session_number;
-          const title = esc(session.title);
-          const finished = Boolean(session.finished), available = finished || number === finishedCount + 1;
-          const state = finished ? 'finished' : available ? 'available' : 'locked';
-          return available ? `<a class="course-session course-${state}" href="/course?session=${number}"><div class="course-session-number">${number}</div><div class="course-session-info"><span class="t">SESSION ${number}</span><h2>${title}</h2><p>${finished ? 'Finished. Rewatch this session anytime.' : 'Ready to begin this session.'}</p></div><span class="course-state">${finished ? 'Finished' : 'Available'}</span></a>` : `<article class="course-session course-${state}"><div class="course-session-number">${number}</div><div class="course-session-info"><span class="t">SESSION ${number}</span><h2>${title}</h2><p>Finish Session ${number - 1} to unlock this session.</p></div><span class="course-state">Locked</span></article>`;
-        }).join('');
-        const nextNumber = Math.min(22, finishedCount + 1), progressPercent = Math.round((finishedCount / 22) * 100);
-        const courseContent = `<section class="course-hero"><span class="t">A.C.T.S. ONLINE COURSE</span><h1>22-session course</h1><p>Complete each session in order. Finished sessions remain available for rewatching.</p><div class="course-progress-header"><strong>${finishedCount} of 22 sessions finished</strong><span>${progressPercent}%</span></div><div class="progress-track" role="progressbar" aria-label="Course progress" aria-valuenow="${finishedCount}" aria-valuemin="0" aria-valuemax="22"><span style="width:${progressPercent}%"></span></div></section><div class="course-next"><span class="t">NEXT SESSION</span><strong>Session ${nextNumber}</strong><span>${finishedCount === 22 ? 'You have completed the course.' : `Continue with Session ${nextNumber}.`}</span></div><section class="course-session-list"><div class="section-heading"><h2>All sessions</h2><span class="count-badge">22</span></div>${courseSessions}</section>`;
-        const content = {
-          '/check-in': '<h1>Check in</h1><p>Service check-in will be available here. Check-in is optional and is not required to take the course.</p><div class="item"><span class="t">ATTENDANCE</span><p>No attendance records yet.</p></div>',
-          '/course': courseContent,
-          '/profile': `<h1>Profile</h1><div class="item"><span class="t">MEMBER INFORMATION</span><p>${esc(me.name)}</p><p>${esc(me.email)}</p><p>Profile editing and certificates will be added after the requirements are confirmed.</p></div>`
-        }[p];
-        return send(res, 200, page(p.slice(1), `${bar(me, p)}${content}`));
-      }
-
-      if (p === '/admin/course/qr' && !post) {
-        if (!me) return go(res, '/login');
-        if (me.role !== 'main_admin') return deny(res);
-        const number = Number(u0.searchParams.get('session'));
-        const session = Q('select session_number,title from course_sessions where session_number=?', number);
-        if (!session) return send(res, 404, page('Session not found', '<h1>Session not found</h1>'));
-        const publicOrigin = process.env.PUBLIC_URL || `http://${req.headers.host}`;
-        const sessionUrl = `${publicOrigin}/course?session=${number}`;
-        const qrImage = await QRCode.toDataURL(sessionUrl, { errorCorrectionLevel: 'M', margin: 2, width: 320 });
-        return send(res, 200, page('Course session QR code', `${bar(me)}<div class="item qr-card"><span class="t">COURSE SESSION ${number}</span><h1>${esc(session.title)}</h1><img class="qr" src="${qrImage}" alt="QR code for course session ${number}"><p class="muted">Members can scan this code to open the session. The server still checks login and course progression.</p></div><a class="btn" href="/admin">Back to overview</a>`));
-      }
-
-      if (p === '/admin/course/update' && post) {
-        if (!me || me.role !== 'main_admin') return deny(res);
-        const number = Number(form.session), title = (form.title || '').trim(), videoKey = (form.video_key || '').trim();
-        const session = Q('select id,title,video_key from course_sessions where session_number=?', number);
-        if (!session || !Number.isInteger(number) || number < 1 || number > 22 || !title || title.length > 160) return send(res, 400, page('Invalid course session', '<div class="state-card error-state"><h1>Invalid course session</h1><p>Provide a valid session and title.</p><a class="btn" href="/admin/course">Back to course editor</a></div>'));
-        if (videoKey && !/^[a-zA-Z0-9._-]+$/.test(videoKey)) return send(res, 400, page('Invalid video filename', '<div class="state-card error-state"><h1>Invalid video filename</h1><p>Use only letters, numbers, dots, dashes, and underscores.</p><a class="btn" href="/admin/course">Back to course editor</a></div>'));
-        if (videoKey && !storage.exists(videoKey)) return send(res, 400, page('Video not found', '<div class="state-card error-state"><h1>Video file not found</h1><p>Place the video inside the media directory before assigning it to a session.</p><a class="btn" href="/admin/course">Back to course editor</a></div>'));
-        R('update course_sessions set title=?,video_key=?,updated_at=current_timestamp where id=?', title, videoKey || null, session.id);
-        log(me.id, 'course_session_updated', `session ${number}; title changed: ${session.title !== title}; video changed: ${(session.video_key || '') !== videoKey}`);
-        return go(res, '/admin/course?msg=saved');
-      }
-
-      if (p === '/admin/course' && !post) {
-        if (!me) return go(res, '/login');
-        if (me.role !== 'main_admin') return deny(res);
-        const sessions = A('select session_number,title,video_key,updated_at from course_sessions order by session_number');
-        const msg = u0.searchParams.get('msg') === 'saved' ? '<div class="toast" role="status" aria-live="polite">Course session saved.</div>' : '';
-        const editorTabs = tabs('/admin/course', [['/admin', 'Overview'], ['/admin/course', 'Course content'], ['/admin/audit', 'Audit log']]);
-        const rows = sessions.map(s => `<form class="course-editor-card" method="post" action="/admin/course/update"><input type="hidden" name="session" value="${s.session_number}"><div class="course-editor-number">${s.session_number}</div><div class="course-editor-fields"><span class="t">SESSION ${s.session_number}</span><label>Title<input name="title" value="${esc(s.title)}" required maxlength="160"></label><label>Video filename<input name="video_key" value="${esc(s.video_key || '')}" placeholder="session-${s.session_number}-demo.mp4" pattern="[A-Za-z0-9._-]+"><span class="label-help">Assign an uploaded local video filename.</span></label><span class="editor-status ${s.video_key ? 'is-ready' : ''}">${s.video_key ? 'Video assigned' : 'No video assigned'}</span><div class="row2 editor-actions"><button>Save session</button><a class="btn pad" href="/admin/course/qr?session=${s.session_number}">Generate QR</a><a class="btn pad" href="/course?session=${s.session_number}">Preview</a></div></div></form>`).join('');
-        return send(res, 200, page('Course content', `${bar(me)}<h1>Course content</h1><p class="muted">Manage the 22 session titles and local video references. Every change is recorded in the audit log.</p>${editorTabs}${msg}<div class="course-editor-list">${rows}</div>`));
-      }
-
-      if (p === '/admin' || p === '/admin/members') {
-        if (!me) return go(res, '/login');
-        const msg = { added: 'Group admin added.', removed: 'Member removed.' }[u0.searchParams.get('msg')];
-        const note = msg ? `<p><strong>${msg}</strong></p>` : '';
-        if (me.role === 'group_admin') {
-          const g = Q('select name from groups where id=?', me.group_id);
-          const t = tabs(p, [['/admin', 'Requests'], ['/admin/attendance', 'Attendance'], ['/admin/news', 'Announcements'], ['/admin/schedule', 'Schedule'], ['/admin/members', 'Members']]);
-          if (p === '/admin/members') {
-            const rows = A("select id,name,email,status,joined_at from users where group_id=? and status='approved' and role='member' order by name", me.group_id);
-            return send(res, 200, page('Members', `${bar(me)}<h1>Members</h1><p>${esc(g.name)}</p>${t}${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}<br>${esc(r.email)}<br><span class="muted">Joined ${esc(r.joined_at ? stamp(r.joined_at) : 'date unavailable')} · ${esc(r.status)}</span></span><a class="btn pad" href="/admin/remove?id=${r.id}">Remove</a></div>`).join('') || '<p>No members yet.</p>'}`));
-          }
-          const rows = A("select id,name,email,requested_at from users where group_id=? and status='pending' and role='member' order by requested_at,id", me.group_id);
-          const approvedCount = Q("select count(*) n from users where group_id=? and status='approved' and role='member'", me.group_id).n;
-          const serviceCount = Q("select count(*) n from services where group_id=? and status='scheduled' and service_date>=?", me.group_id, today()).n;
-          const btn = (id, d, tx) => post1('/admin/decide', { id, decision: d }, tx, d === 'reject' ? 'ghost' : '', me.csrf_token);
-          return send(res, 200, page('Requests', `${bar(me)}<h1>Group overview</h1><p>${esc(g.name)}</p>${t}<div class="overview-stats"><div class="overview-stat"><span>Pending requests</span><strong>${rows.length}</strong></div><div class="overview-stat"><span>Approved members</span><strong>${approvedCount}</strong></div><div class="overview-stat"><span>Upcoming services</span><strong>${serviceCount}</strong></div></div>${note}<h2>Pending requests</h2>${rows.map(r => `<div class="card"><span>${esc(r.name)}<br>${esc(r.email)}<br><span class="muted">Requested ${esc(r.requested_at || 'date unavailable')}</span></span><span class="row2">${btn(r.id, 'approve', 'Approve')}${btn(r.id, 'reject', 'Reject')}</span></div>`).join('') || '<p class="empty-state">No pending requests. New requests will appear here.</p>'}`));
-        }
-        if (me.role === 'main_admin' && p === '/admin') {
-          const rows = A("select g.name, (select count(*) from users where group_id=g.id and role='member' and status='approved') a, (select count(*) from users where group_id=g.id and status='pending') p, (select count(*) from news where group_id=g.id) n, (select count(*) from attendance at join services sv on sv.id=at.service_id where sv.group_id=g.id and at.status='present') att, (select count(*) from member_course_progress cp join users u on u.id=cp.member_id where u.group_id=g.id and cp.finished=1) prog from groups g");
-          const admins = A("select u.name,u.email,g.name gname from users u join groups g on g.id=u.group_id where u.role='group_admin' and u.status='approved' order by g.name,u.name");
-          const members = A("select u.id,u.name,u.email,g.name gname from users u join groups g on g.id=u.group_id where u.role='member' and u.status='approved' order by g.name,u.name");
-          const waiting = A("select u.id,u.name,u.email,g.name gname from users u join groups g on g.id=u.group_id where u.role='member' and u.status='pending' order by u.requested_at,u.id");
-          const requestCards = waiting.map(r => `<div class="card"><span>${esc(r.name)}<br>${esc(r.email)}<br><span class="muted">${esc(r.gname)}</span></span><span class="row2">${post1('/admin/decide', { id: r.id, decision: 'approve' }, 'Approve', '', me.csrf_token)}${post1('/admin/decide', { id: r.id, decision: 'reject' }, 'Reject', 'ghost', me.csrf_token)}</span></div>`).join('') || '<p class="empty-state">No pending requests.</p>';
-          const totalMembers = members.length, pendingRequests = Q("select count(*) n from users where role='member' and status='pending'").n, activeGroups = rows.length;
-          const presentAttendance = Q("select count(*) n from attendance a join services s on s.id=a.service_id where a.status='present'").n;
-          const finishedProgress = Q("select count(*) n from member_course_progress where finished=1").n;
-          const progressPercent = totalMembers ? Math.round((finishedProgress / (totalMembers * 22)) * 100) : 0;
-          const memberOpts = members.reduce((html, member, index, list) => {
-            const previous = list[index - 1];
-            if (!previous || previous.gname !== member.gname) html += `${previous ? '</optgroup>' : ''}<optgroup label="${esc(member.gname)}">`;
-            html += `<option value="${member.id}">${esc(member.name)} — ${esc(member.email)}</option>`;
-            return index === list.length - 1 ? html + '</optgroup>' : html;
-          }, '');
-          return send(res, 200, page('All groups', `${bar(me)}<h1>Administrator overview</h1>${tabs('/admin', [['/admin', 'Overview'], ['/admin/audit', 'Audit log'], ['/admin/certificates', 'Certificates']])}<div class="overview-stats"><div class="overview-stat"><span>Members</span><strong>${totalMembers}</strong></div><div class="overview-stat"><span>Pending requests</span><strong>${pendingRequests}</strong></div><div class="overview-stat"><span>Active groups</span><strong>${activeGroups} / 15</strong></div><div class="overview-stat"><span>Group admins</span><strong>${admins.length}</strong></div><div class="overview-stat"><span>Present records</span><strong>${presentAttendance}</strong></div><div class="overview-stat"><span>Course progress</span><strong>${progressPercent}%</strong></div></div>${note}<h2>Pending requests</h2>${requestCards}<h2>Groups</h2>${rows.map(r => `<div class="card"><span>${esc(r.name)}</span><span>${r.a} members, ${r.p} waiting, ${r.n} posts · ${r.att} present · ${r.prog} sessions finished</span></div>`).join('')}<h2>Group admins</h2>${admins.map(a => `<div class="card"><span>${esc(a.name)}<br>${esc(a.email)}</span><span>${esc(a.gname)} · <span class="status-approved">Verified: approved</span></span></div>`).join('')}<h2>Promote a member to group admin</h2><p class="muted">Only approved members can be promoted, and they remain assigned to their current group.</p><form method="post" action="/admin/add-admin"><label>Member<select name="member" required><option value="">Choose a member</option>${memberOpts}</select></label><button>Promote to group admin</button></form>`));
-        }
-        return deny(res);
-      }
-      if (p === '/admin/certificates' && !post) {
-        if (!me) return go(res, '/login');
-        if (me.role !== 'main_admin') return deny(res);
-        const members = A("select u.id,u.name,u.email,g.name gname,(select count(*) from member_course_progress cp where cp.member_id=u.id and cp.finished=1) finished from users u left join groups g on g.id=u.group_id where u.role='member' and u.status='approved' order by g.name,u.name");
-        const rows = members.map(m => `<div class="card"><span>${esc(m.name)}<br>${esc(m.email)}<br><span class="muted">${esc(m.gname || 'No group')} · ${m.finished} of 22 sessions</span></span>${m.finished >= 22 ? '<span class="status-approved">Eligible</span>' : '<span class="course-state">Incomplete</span>'}</div>`).join('');
-        return send(res, 200, page('Certificates', `${bar(me)}<h1>Certificates</h1>${tabs('/admin/certificates', [['/admin', 'Overview'], ['/admin/audit', 'Audit log'], ['/admin/certificates', 'Certificates']])}<p>Members become eligible after completing all 22 sessions.</p>${rows || '<p>No approved members yet.</p>'}`));
-      }
-      if (p === '/admin/audit' && !post) {
-        if (!me) return go(res, '/login');
-        if (me.role !== 'main_admin') return deny(res);
-        const action = (u0.searchParams.get('action') || '').trim(), actor = (u0.searchParams.get('actor') || '').trim(), pageNumber = Math.max(1, Number(u0.searchParams.get('page') || 1) || 1), offset = (pageNumber - 1) * 25;
-        const entries = A("select a.at,a.action,a.detail,u.name actor from audit a left join users u on u.id=a.user_id where a.action like ? and coalesce(u.name,'System') like ? order by a.id desc limit 25 offset ?", `%${action}%`, `%${actor}%`, offset);
-        const query = (next) => `/admin/audit?action=${encodeURIComponent(action)}&actor=${encodeURIComponent(actor)}&page=${next}`;
-        return send(res, 200, page('Audit log', `${bar(me)}<h1>Audit log</h1>${tabs('/admin/audit', [['/admin', 'Overview'], ['/admin/audit', 'Audit log'], ['/admin/certificates', 'Certificates']])}<form class="filter-form" method="get"><label>Action<input name="action" value="${esc(action)}" placeholder="login, attendance..."></label><label>Actor<input name="actor" value="${esc(actor)}" placeholder="Name"></label><button>Filter</button></form>${entries.map(a => `<div class="item"><span class="t">${esc(a.action)}</span><p>${esc(a.detail)}</p><p class="muted">${esc(a.actor || 'System')} · ${esc(a.at)}</p></div>`).join('') || '<p>No audit events found.</p>'}<div class="pagination">${pageNumber > 1 ? `<a class="btn pad" href="${query(pageNumber - 1)}">Previous</a>` : ''}${entries.length === 25 ? `<a class="btn pad" href="${query(pageNumber + 1)}">Next</a>` : ''}</div>`));
-      }
-      if (p === '/admin/decide' && post) {
-        if (!me || (me.role !== 'group_admin' && me.role !== 'main_admin')) return deny(res);
-        const st = form.decision === 'approve' ? 'approved' : form.decision === 'reject' ? 'rejected' : null;
-        const id = /^\d+$/.test(form.id || '') ? Number(form.id) : -1;
-        const r = st && R("update users set status=?,joined_at=case when ?='approved' then current_timestamp else joined_at end where id=? and (?='main_admin' or group_id=?) and role='member' and status='pending'", st, st, id, me.role, me.group_id);
-        if (!r || !r.changes) return send(res, 404, page('Not found', '<p>Request not found.</p>'));
-        log(me.id, 'request_' + st, 'user ' + id);
-        return go(res, '/admin');
-      }
-      if (p === '/admin/remove' && !post) {
-        if (!me || me.role !== 'group_admin') return deny(res);
-        const q = u0.searchParams.get('id') || '', id = /^\d+$/.test(q) ? Number(q) : -1;
-        const m = Q("select id,name from users where id=? and group_id=? and role='member' and status='approved'", id, me.group_id);
-        if (!m) return send(res, 404, page('Not found', '<p>Member not found.</p>'));
-        return send(res, 200, page('Remove member', `${bar(me)}<h1>Remove ${esc(m.name)}?</h1><p>This ends their access right away. They will no longer be able to log in.</p>${post1('/admin/remove', { id: m.id }, 'Remove member', 'danger', me.csrf_token)}<a class="btn" href="/admin/members">Cancel</a>`));
-      }
-      if (p === '/admin/remove' && post) {
-        if (!me || me.role !== 'group_admin') return deny(res);
-        const id = /^\d+$/.test(form.id || '') ? Number(form.id) : -1;
-        const r = R("update users set status='removed' where id=? and group_id=? and role='member' and status='approved'", id, me.group_id);
-        if (!r.changes) return send(res, 404, page('Not found', '<p>Member not found.</p>'));
-        R('delete from sessions where user_id=?', id);
-        log(me.id, 'member_removed', 'user ' + id);
-        return go(res, '/admin/members?msg=removed');
-      }
-      if (p === '/admin/add-admin' && post) {
-        if (!me || me.role !== 'main_admin') return deny(res);
-        const id = /^\d+$/.test(form.member || '') ? Number(form.member) : -1;
-        const member = Q("select id,group_id from users where id=? and role='member' and status='approved'", id);
-        if (!member) return send(res, 404, page('Member not found', '<p>Choose an approved member.</p><p><a href="/admin">Back</a></p>'));
-        R("update users set role='group_admin' where id=? and role='member' and status='approved'", id);
-        log(me.id, 'group_admin_added', `user ${id} group ${member.group_id}`);
-        return go(res, '/admin?msg=added');
       }
       if (p === '/about') {
         if (!me) return go(res, '/login');
