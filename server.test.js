@@ -129,7 +129,9 @@ test('news is visible only to members of the same group, and past events are hid
   assert.doesNotMatch(await (await call('/home', { cookie: c2 })).text(), /Hello group one|Sunday service/);
   assert.doesNotMatch(await (await call('/news', { cookie: c2 })).text(), /Hello group one/);
   const adminPage = await (await call('/admin/news', { cookie: a1.cookie })).text();
-  assert.match(adminPage, /Post an announcement/); assert.match(adminPage, /Old event/);
+  assert.match(adminPage, /Post an announcement/); assert.doesNotMatch(adminPage, /Old event/);
+  const schedulePage = await (await call('/admin/schedule', { cookie: a1.cookie })).text();
+  assert.match(schedulePage, /Upcoming events[\s\S]*Sunday service[\s\S]*Past events[\s\S]*Old event/);
   const id = db.prepare("select id from news where title='Hello group one'").get().id;
   assert.equal((await call('/admin/news/edit?id=' + id, { cookie: a1.cookie })).status, 200);
 });
