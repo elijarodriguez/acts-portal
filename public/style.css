@@ -41,3 +41,10 @@ button{min-height:46px;padding:0 18px;border:0;border-radius:10px;background:#D3
 .course-session-list{padding-bottom:18px}
 @media(max-width:899px){body:has(.nav) .course-session-list{padding-bottom:34px}.session-detail{padding-bottom:28px}}
 @media(max-width:600px){.overview-stats{grid-template-columns:repeat(2,1fr)}.overview-stat{padding:12px}.overview-stat strong{font-size:24px}}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.composer{background:#12233A;border:1px solid #6B6244;border-radius:14px;padding:14px;gap:10px}
+.composer-head{display:flex;align-items:center;gap:10px}.composer-head input{flex:1;min-width:0;border-radius:999px;padding:0 16px;background:#0B1626}
+.avatar{width:44px;height:44px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#D3BA68;color:#0B1626;font-weight:800;font-size:18px}
+.composer textarea{min-height:100px;border:0;background:transparent;resize:vertical;padding:6px 4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{flex:1 1 140px;min-width:0;font-size:12px;color:#B9C2CE;background:#0B1626;border:1px solid #6B6244;border-radius:12px;padding:6px 10px;gap:2px}.chip-wide{flex-basis:100%}.chip input{width:100%;min-width:0;min-height:36px;border:0;padding:0;background:transparent}
+.composer-actions{display:flex;justify-content:flex-end;border-top:1px solid #6B6244;padding-top:10px}.composer-actions button{min-width:110px;border-radius:999px}
