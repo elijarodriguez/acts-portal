@@ -22,7 +22,7 @@ const signup = ({ body }) => {
   const admin = db.prepare("select id from users where role='main_admin'").get().id;
   db.prepare('insert into member_invites(group_id,token_hash,created_by,expires_at,max_uses) values(?,?,?,?,1)').run(Number(body.group), sha(token), admin, Date.now() + 60000);
   const { group, ...details } = body;
-  return call('/invite', { body: { token, ...details } });
+  return call('/invite', { body: { token, consent: 'yes', ...details } });
 };
 const status = email => db.prepare('select status from users where email=?').get(email).status;
 const uid = email => db.prepare('select id from users where email=?').get(email).id;
@@ -409,7 +409,7 @@ test('invitations: create, join, and keep outsiders from seeing the organization
   const token = /token=([a-f0-9]{64})/.exec(await made.text())[1];
   assert.equal((await call('/admin/invites/qr?token=' + token, { cookie: main.cookie })).status, 200);
   assert.equal((await call('/invite?token=' + token)).status, 200);
-  const join = email => call('/invite', { body: { token, name: 'Leader', email, password: 'leader-pass-123' } });
+  const join = email => call('/invite', { body: { token, consent: 'yes', name: 'Leader', email, password: 'leader-pass-123' } });
   assert.equal((await join('first@example.local')).status, 200);
   assert.equal(status('first@example.local'), 'pending');
   assert.equal((await join('second@example.local')).status, 410);
@@ -418,4 +418,32 @@ test('invitations: create, join, and keep outsiders from seeing the organization
   const id = db.prepare('select max(id) id from member_invites').get().id;
   assert.equal((await call('/admin/invites/revoke', { cookie: main.cookie, body: { id: String(id) } })).status, 303);
   assert.equal((await call('/invite?token=' + other)).status, 410);
+});
+
+test('forgot password emails a single-use link and reveals nothing', async () => {
+  const sent = [];
+  const app = createApp(db, { sendMail: async mail => { sent.push(mail); return true; } });
+  await new Promise(r => app.listen(0, '127.0.0.1', r));
+  const at = 'http://127.0.0.1:' + app.address().port;
+  const post = (path, body) => fetch(at + path, { method: 'POST', redirect: 'manual', body: new URLSearchParams(body) });
+  db.prepare("insert into users(name,email,pw,group_id,role,status) values('Forgetful','forgot@example.local',?,1,'member','approved')").run(require('./auth').hashPw('old-password-123'));
+  const known = await (await post('/forgot', { email: 'forgot@example.local' })).text();
+  const unknown = await (await post('/forgot', { email: 'nobody@example.local' })).text();
+  assert.equal(known, unknown);
+  assert.equal(sent.length, 1);
+  const token = /token=([a-f0-9]{64})/.exec(sent[0].text)[1];
+  assert.doesNotMatch(sent[0].subject + sent[0].text, /A\.C\.T\.S|ALLIANCE|church/i);
+  assert.equal((await post('/reset', { token, password: 'short', confirm: 'short' })).status, 400);
+  assert.equal((await post('/reset', { token, password: 'new-password-456', confirm: 'new-password-456' })).status, 200);
+  assert.equal((await post('/reset', { token, password: 'other-password-789', confirm: 'other-password-789' })).status, 410);
+  assert.ok((await login('forgot@example.local', 'new-password-456')).cookie);
+  app.close();
+});
+
+test('joining needs consent and the privacy notice is readable without naming the organization', async () => {
+  const notice = await call('/privacy');
+  assert.equal(notice.status, 200);
+  assert.doesNotMatch(await notice.text(), /A\.C\.T\.S|ALLIANCE|church/i);
+  const r = await signup({ body: { name: 'No Consent', email: 'noconsent@example.local', password: 'member-pass-1234', group: '1', consent: '' } });
+  assert.equal(r.status, 400);
 });
