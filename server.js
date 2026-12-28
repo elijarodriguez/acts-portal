@@ -13,6 +13,7 @@ const { handleAccounts } = require('./routes/accounts');
 const { handleCourse } = require('./routes/course');
 const { handleAdmin } = require('./routes/admin');
 const { createAttendanceRoute } = require('./routes/attendance');
+const { handleInvites } = require('./routes/invites');
 
 // Landscape award layout. Positions are fixed so the certificate is always one page.
 function resolveCertificate(doc, member, reference, completedOn) {
@@ -134,7 +135,7 @@ function createApp(db) {
       if (p === '/') return go(res, me ? (me.role === 'member' ? '/home' : '/admin') : '/login');
 
       const ctx = { p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, tabs, post1, esc, csrfField, sha, hashPw, checkPw, auth, storage, courseRepo, overLimit, clientIp, tooMany, check, errPage, dup, adminSignup, today, stamp, upcoming, latest, when, fs, PDFDocument, QRCode, resolveCertificate };
-      for (const handle of [handleAccounts, handleCourse, handleAdmin]) {
+      for (const handle of [handleInvites, handleAccounts, handleCourse, handleAdmin]) {
         if (await handle(ctx) !== false) return;
       }
 

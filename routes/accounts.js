@@ -4,11 +4,11 @@
 async function handleAccounts(ctx) {
   const { upcoming, latest, when, p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, esc, csrfField, sha, hashPw, checkPw, auth, overLimit, clientIp, tooMany, check, errPage, dup, adminSignup, stamp } = ctx;
     if (p === '/request' && !post) {
-      const opts = A('select * from groups').map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
-      return send(res, 200, page('Request account', `<div class="auth-card"><span class="t">NEW MEMBER</span><h1>Request an account</h1><p>A group administrator must approve you before you can log in.</p><form method="post"><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Email<input name="email" type="email" required maxlength="200" autocomplete="email"></label><label>Password <span class="label-help">12 or more characters</span><span class="password-field"><input name="password" type="password" minlength="12" required autocomplete="new-password"></span></label><label>Your group<select name="group" required>${opts}</select></label><button>Send request</button></form><p class="auth-link"><a href="/login">Already approved? Log in</a></p></div>`));
+      return send(res, 200, page('Invitation required', '<div class="auth-card"><span class="t">MEMBER INVITATION</span><h1>An invitation is required</h1><p>Ask your group administrator for an invitation link to create an account.</p><p><a class="btn" href="/login">Back to log in</a></p></div>'));
     }
     if (p === '/request' && post) {
-      if (overLimit('signup|' + clientIp(req), 30, 3600e3) || overLimit('signup|all', 200, 3600e3)) return tooMany(res);
+      return send(res, 403, page('Invitation required', '<h1>Invitation required</h1><p>Account creation is available by invitation only.</p>'));
+      /* if (overLimit('signup|' + clientIp(req), 30, 3600e3) || overLimit('signup|all', 200, 3600e3)) return tooMany(res);
       const name = (form.name || '').trim(), e = (form.email || '').trim().toLowerCase(), pw = form.password || '', g = form.group || '';
       const errs = check(name, e, pw, g);
       if (errs.length) return send(res, 400, errPage(errs));
@@ -24,11 +24,11 @@ async function handleAccounts(ctx) {
         const id = Number(R('insert into users(name,email,pw,group_id,requested_at) values(?,?,?,?,current_timestamp)', name, e, hashPw(pw), Number(g)).lastInsertRowid);
         log(id, 'account_requested', 'group ' + g);
       }
-      return send(res, 200, page('Request sent', '<h1>Request sent</h1><p>A group administrator will review it. You can log in once approved.</p>'));
+      return send(res, 200, page('Request sent', '<h1>Request sent</h1><p>A group administrator will review it. You can log in once approved.</p>')); */
     }
 
     if (p === '/login' && !post)
-      return send(res, 200, page('Log in', '<div class="auth-card"><span class="t">MEMBER PORTAL</span><h1>Welcome back</h1><p>Log in to access your group portal.</p><form method="post"><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<span class="password-field"><input name="password" type="password" required autocomplete="current-password"></span></label><button>Log in</button></form><p class="auth-note">New members need approval from their group administrator.</p><a class="btn" href="/request">Request an account</a></div>'));
+      return send(res, 200, page('Sign in', '<div class="auth-card"><h1>Sign in</h1><p>Enter your email and password.</p><form method="post"><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<span class="password-field"><input name="password" type="password" required autocomplete="current-password"></span></label><button>Sign in</button></form></div>'));
     if (p === '/login' && post) {
       const e = (form.email || '').trim().toLowerCase(), key = e + '|' + req.socket.remoteAddress;
       if (overLimit('login|' + clientIp(req), 100, 900e3)) return tooMany(res);
@@ -86,10 +86,10 @@ async function handleAccounts(ctx) {
       const courseFinished = Q('select count(*) n from member_course_progress where member_id=? and finished=1', me.id).n;
       const coursePercent = Math.round((courseFinished / 22) * 100);
       const serviceCard = nextService ? `<div class="feature-card"><span class="t">NEXT SERVICE</span><h2>${esc(nextService.title)}</h2>${when(nextService.event_date, nextService.event_time, nextService.place)}</div>` : '<div class="feature-card"><span class="t">NEXT SERVICE</span><p>Nothing scheduled yet.</p></div>';
-      const announcementCard = announcement ? `<div class="feature-card"><span class="t">LATEST ANNOUNCEMENT</span><h2>${esc(announcement.title)}</h2><p class="pre">${esc(announcement.body)}</p><p class="muted">Posted ${esc(stamp(announcement.created_at))}</p></div>` : '<div class="feature-card"><span class="t">LATEST ANNOUNCEMENT</span><p>No announcements yet.</p></div>';
+      const announcementCard = announcement ? `<div class="feature-card announcement-alert" role="status"><span class="eyebrow">🔔 LATEST UPDATE</span><h2>${esc(announcement.title)}</h2><p class="pre">${esc(announcement.body)}</p><p class="muted">Posted ${esc(stamp(announcement.created_at))}</p><a class="quiet-link" href="/news">Read all updates →</a></div>` : '<div class="feature-card"><span class="eyebrow">UPDATES</span><p>No announcements yet.</p></div>';
       const certificateLink = courseFinished === 22 ? '<a class="btn" href="/certificate">Download certificate</a>' : '';
       const courseCard = `<div class="feature-card course-progress-card"><span class="t">COURSE PROGRESS</span><h2>${courseFinished} of 22 sessions finished</h2><div class="course-progress-header"><span>${coursePercent}% complete</span><a href="/course">Open course</a></div><div class="progress-track" role="progressbar" aria-label="Course progress" aria-valuenow="${courseFinished}" aria-valuemin="0" aria-valuemax="22"><span style="width:${coursePercent}%"></span></div>${certificateLink}</div>`;
-      return send(res, 200, page('Home', `${bar(me, '/home')}<h1>Welcome back, ${esc(me.name)}</h1><p>${esc(g && g.name)}</p>${serviceCard}${announcementCard}${courseCard}<div class="item"><span class="t">OUR PHILOSOPHY</span><h2>By His Grace, Our Jobs, For His Glory</h2></div><a class="btn" href="/news">See all group news</a>`));
+      return send(res, 200, page('Home', `${bar(me, '/home')}<section class="welcome-panel"><span class="eyebrow">YOUR MEMBER SPACE</span><h1>Hi, ${esc(me.name.split(' ')[0])} 👋</h1><p>Keep learning, stay connected, and take the next step.</p><a class="btn primary-action" href="/course">${courseFinished < 22 ? 'Continue your course' : 'Review your course'}</a></section><div class="home-grid">${courseCard}${serviceCard}${announcementCard}</div><a class="quiet-link" href="/news">See all group updates →</a>`));
     }
   return false;
 }

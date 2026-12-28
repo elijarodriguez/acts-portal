@@ -9,7 +9,7 @@ async function handleAdmin(ctx) {
       const note = msg ? `<p><strong>${msg}</strong></p>` : '';
       if (me.role === 'group_admin') {
         const g = Q('select name from groups where id=?', me.group_id);
-        const t = tabs(p, [['/admin', 'Requests'], ['/admin/attendance', 'Attendance'], ['/admin/news', 'Announcements'], ['/admin/schedule', 'Schedule'], ['/admin/members', 'Members']]);
+        const t = tabs(p, [['/admin', 'Requests'], ['/admin/invites', 'Invitations'], ['/admin/attendance', 'Attendance'], ['/admin/news', 'Announcements'], ['/admin/schedule', 'Schedule'], ['/admin/members', 'Members']]);
         if (p === '/admin/members') {
           const rows = A("select id,name,email,status,joined_at from users where group_id=? and status='approved' and role='member' order by name", me.group_id);
           return send(res, 200, page('Members', `${bar(me)}<h1>Members</h1><p>${esc(g.name)}</p>${t}${note}${rows.map(r => `<div class="card"><span>${esc(r.name)}<br>${esc(r.email)}<br><span class="muted">Joined ${esc(r.joined_at ? stamp(r.joined_at) : 'date unavailable')} · ${esc(r.status)}</span></span><a class="btn pad" href="/admin/remove?id=${r.id}">Remove</a></div>`).join('') || '<p>No members yet.</p>'}`));
