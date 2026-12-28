@@ -10,20 +10,24 @@ async function handleAccounts(ctx) {
       return send(res, 403, page('Invitation required', '<h1>Invitation required</h1><p>Account creation is available by invitation only.</p>'));
     }
 
-    if (p === '/login' && !post)
-      return send(res, 200, page('Sign in', '<div class="auth-card signin"><h1>Welcome back</h1><p>Sign in with your email and password.</p><form method="post"><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<span class="password-field"><input name="password" type="password" required autocomplete="current-password"></span></label><button>Sign in</button></form><p class="auth-link"><a href="/forgot">Forgot password?</a></p><p class="auth-link"><a href="/privacy">Privacy notice</a></p></div>'));
+    // Problems are shown on the sign-in form itself, with the email kept.
+    const signIn = (code, problem = '', email = '') => {
+      const sent = u0.searchParams.get('msg') === 'requested' && !problem ? '<div class="success" role="status">Request sent. You can sign in after your group admin approves it.</div>' : '';
+      return send(res, code, page('Sign in', `<div class="auth-card signin">${sent}<h1>Welcome back</h1><p>Sign in with your email and password.</p>${problem ? `<div class="notice" role="alert">${problem}</div>` : ''}<form method="post" action="/login"><label>Email<input name="email" type="email" required autocomplete="email" value="${esc(email)}"></label><label>Password<span class="password-field"><input name="password" type="password" required autocomplete="current-password"></span></label><button>Sign in</button></form><p class="auth-link"><a href="/forgot">Forgot password?</a></p><p class="auth-link"><a href="/privacy">Privacy notice</a></p></div>`));
+    };
+    if (p === '/login' && !post) return signIn(200);
     if (p === '/login' && post) {
       const e = (form.email || '').trim().toLowerCase(), key = e + '|' + req.socket.remoteAddress;
       if (overLimit('login|' + clientIp(req), 100, 900e3)) return tooMany(res);
       const attempt = auth.loginFailure(key);
-      if (attempt.limited) return send(res, 429, page('Too many attempts', '<p>Too many attempts. Please try again in a few minutes.</p>'));
+      if (attempt.limited) return signIn(429, 'Too many attempts. Please try again in a few minutes.', e);
       const u = Q('select * from users where email=?', e);
       if (!(u && checkPw(form.password || '', u.pw))) {
         log(u && u.id, 'login_failed', e);
-        return send(res, 401, page('Log in', '<p>Wrong email or password.</p><p><a href="/login">Try again</a></p>'));
+        return signIn(401, 'Wrong email or password.', e);
       }
-      if (u.status === 'pending') return send(res, 403, page('Waiting', '<p>Your account is waiting for approval.</p>'));
-      if (u.status !== 'approved') return send(res, 403, page('Not active', '<p>This account is not active. Please contact your group admin.</p>'));
+      if (u.status === 'pending') return signIn(403, 'Your account is waiting for approval.', e);
+      if (u.status !== 'approved') return signIn(403, 'This account is not active. Please contact your group admin.', e);
       auth.clearLoginFailures(key);
       const session = auth.createSession(u.id);
       log(u.id, 'login', '');

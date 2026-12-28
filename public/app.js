@@ -91,12 +91,14 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.querySelectorAll('.qr-card').forEach(card => {
-    const print = document.createElement('button');
-    print.type = 'button';
-    print.className = 'qr-print';
-    print.textContent = 'Print code';
-    print.addEventListener('click', () => window.print());
-    card.append(print);
+    const image = card.querySelector('img.qr');
+    if (!image) return;
+    const link = document.createElement('a');
+    link.className = 'btn qr-save';
+    link.href = image.src;
+    link.download = 'qr-code.png';
+    link.textContent = 'Save image';
+    card.append(link);
   });
 });
 
