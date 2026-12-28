@@ -126,7 +126,11 @@ function createApp(db) {
       const u0 = new URL(req.url, 'http://x'), p = u0.pathname, post = req.method === 'POST';
       if (p === '/style.css') { res.writeHead(200, { 'Content-Type': 'text/css', 'Cache-Control': 'public, max-age=86400' }); return res.end(fs.readFileSync(__dirname + '/public/style.css')); }
       if (p === '/app.js') { res.writeHead(200, { 'Content-Type': 'application/javascript', 'Cache-Control': 'public, max-age=86400' }); return res.end(fs.readFileSync(__dirname + '/public/app.js')); }
-      if (p === '/acts_logo.png') { res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' }); return res.end(fs.readFileSync('acts_logo.png')); }
+      if (p === '/acts_logo.png') {
+        // The logo names the organization, so signed-out visitors do not get it.
+        if (!auth.currentUser(req)) { res.writeHead(404, { 'Cache-Control': 'no-store' }); return res.end(); }
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=86400' }); return res.end(fs.readFileSync(__dirname + '/acts_logo.png'));
+      }
       if (post) { const o = req.headers.origin; if (o && new URL(o).host !== req.headers.host) return deny(res); }
       const me = auth.currentUser(req), form = post ? await readBody(req) : {};
       if (me) me.csrf_token = auth.csrfToken(req);
@@ -134,7 +138,7 @@ function createApp(db) {
 
       if (p === '/') return go(res, me ? (me.role === 'member' ? '/home' : '/admin') : '/login');
 
-      const ctx = { p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, tabs, post1, esc, csrfField, sha, hashPw, checkPw, auth, storage, courseRepo, overLimit, clientIp, tooMany, check, errPage, dup, adminSignup, today, stamp, upcoming, latest, when, fs, PDFDocument, QRCode, resolveCertificate };
+      const ctx = { p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, tabs, post1, esc, csrfField, randomToken, sha, hashPw, checkPw, auth, storage, courseRepo, overLimit, clientIp, tooMany, check, errPage, dup, adminSignup, today, stamp, upcoming, latest, when, fs, PDFDocument, QRCode, resolveCertificate };
       for (const handle of [handleInvites, handleAccounts, handleCourse, handleAdmin]) {
         if (await handle(ctx) !== false) return;
       }

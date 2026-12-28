@@ -16,12 +16,20 @@ const call = (path, { body, cookie, csrf = true } = {}) => {
   return fetch(base + path, { method: body ? 'POST' : 'GET', redirect: 'manual', headers: { ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}), ...(cookie ? { Cookie: cookie } : {}) }, body: values ? new URLSearchParams(values).toString() : undefined });
 };
 const login = async (email, password = 'Local-pass-123') => { const r = await call('/login', { body: { email, password } }); const c = r.headers.get('set-cookie'); return { r, cookie: c && c.split(';')[0] }; };
+// Accounts are created through an invitation for the chosen group.
+const signup = ({ body }) => {
+  const token = crypto.randomBytes(32).toString('hex');
+  const admin = db.prepare("select id from users where role='main_admin'").get().id;
+  db.prepare('insert into member_invites(group_id,token_hash,created_by,expires_at,max_uses) values(?,?,?,?,1)').run(Number(body.group), sha(token), admin, Date.now() + 60000);
+  const { group, ...details } = body;
+  return call('/invite', { body: { token, ...details } });
+};
 const status = email => db.prepare('select status from users where email=?').get(email).status;
 const uid = email => db.prepare('select id from users where email=?').get(email).id;
 
 test('a new request is pending and cannot log in', async () => {
   const g1 = db.prepare("select id from groups where name='Group 1'").get().id;
-  const r = await call('/request', { body: { name: 'Test Member', email: 'm1@example.local', password: 'member-pass-1234', group: String(g1) } });
+  const r = await signup({ body: { name: 'Test Member', email: 'm1@example.local', password: 'member-pass-1234', group: String(g1) } });
   assert.equal(r.status, 200);
   assert.equal(status('m1@example.local'), 'pending');
   assert.equal((await login('m1@example.local', 'member-pass-1234')).r.status, 403);
@@ -66,11 +74,11 @@ test('the audit log cannot be edited or deleted', () => {
 });
 
 test('sign-up errors name the problem and a repeat email is explained', async () => {
-  let r = await call('/request', { body: { name: '', email: 'bad', password: 'short', group: '1' } });
+  let r = await signup({ body: { name: '', email: 'bad', password: 'short', group: '1' } });
   assert.equal(r.status, 400);
   const txt = await r.text();
   assert.match(txt, /full name/); assert.match(txt, /full email address/); assert.match(txt, /12 or more/);
-  r = await call('/request', { body: { name: 'Test Member', email: 'm1@example.local', password: 'member-pass-1234', group: '1' } });
+  r = await signup({ body: { name: 'Test Member', email: 'm1@example.local', password: 'member-pass-1234', group: '1' } });
   assert.equal(r.status, 409);
 });
 
@@ -93,7 +101,7 @@ test('a group admin sees only own members and can remove one', async () => {
 test('only the main admin can promote an approved member to group admin', async () => {
   const main = await login('main@example.local'), a2 = await login('admin2@example.local');
   const g2 = db.prepare("select id from groups where name='Group 2'").get().id;
-  await call('/request', { body: { name: 'Promotable Member', email: 'promote@example.local', password: 'member-pass-1234', group: String(g2) } });
+  await signup({ body: { name: 'Promotable Member', email: 'promote@example.local', password: 'member-pass-1234', group: String(g2) } });
   const memberId = uid('promote@example.local');
   await call('/admin/decide', { cookie: a2.cookie, body: { id: String(memberId), decision: 'approve' } });
   const body = { member: String(memberId) };
@@ -108,7 +116,7 @@ test('only the main admin can promote an approved member to group admin', async 
 
 const gid = n => db.prepare('select id from groups where name=?').get(n).id;
 async function member(email, group, adminEmail) {
-  await call('/request', { body: { name: 'M ' + email, email, password: 'member-pass-1234', group: String(gid(group)) } });
+  await signup({ body: { name: 'M ' + email, email, password: 'member-pass-1234', group: String(gid(group)) } });
   const a = await login(adminEmail);
   await call('/admin/decide', { cookie: a.cookie, body: { id: String(uid(email)), decision: 'approve' } });
   return (await login(email, 'member-pass-1234')).cookie;
@@ -164,16 +172,16 @@ test('news forms are checked', async () => {
 test('a removed member can sign up again, but a pending or approved one cannot', async () => {
   assert.equal(status('m1@example.local'), 'removed');
   const body = { name: 'Test Member Again', email: 'm1@example.local', password: 'member-pass-1234', group: String(gid('Group 2')) };
-  assert.equal((await call('/request', { body })).status, 200);
+  assert.equal((await signup({ body })).status, 200);
   assert.equal(status('m1@example.local'), 'pending');
   assert.equal(db.prepare("select group_id g from users where email='m1@example.local'").get().g, gid('Group 2'));
-  assert.equal((await call('/request', { body })).status, 409);
+  assert.equal((await signup({ body })).status, 409);
   assert.equal((await login('m1@example.local', 'member-pass-1234')).r.status, 403);
   const a2 = await login('admin2@example.local');
   await call('/admin/decide', { cookie: a2.cookie, body: { id: String(uid('m1@example.local')), decision: 'approve' } });
   assert.equal((await login('m1@example.local', 'member-pass-1234')).r.status, 303);
-  assert.equal((await call('/request', { body })).status, 409);
-  assert.equal((await call('/request', { body: { name: 'X', email: 'admin1@example.local', password: 'member-pass-1234', group: '1' } })).status, 409);
+  assert.equal((await signup({ body })).status, 409);
+  assert.equal((await signup({ body: { name: 'X', email: 'admin1@example.local', password: 'member-pass-1234', group: '1' } })).status, 409);
 });
 
 test('the About page needs a login and shows the client wording', async () => {
@@ -325,19 +333,14 @@ test('non-main-admins cannot access or edit course content', async () => {
   assert.equal((await call('/admin/course/update', { cookie: member.cookie, body: { session: '1', title: 'Unauthorized', video_key: '' } })).status, 403);
 });
 
-test('course QR generation is restricted and points to the selected session', async () => {
+test('course sessions no longer have QR codes', async () => {
   const admin = await login('main@example.local');
-  let r = await call('/admin/course/qr?session=3', { cookie: admin.cookie });
-  assert.equal(r.status, 200);
-  assert.match(await r.text(), /Faith and Service/);
-  const member = await login('n1@example.local', 'member-pass-1234');
-  r = await call('/admin/course/qr?session=3', { cookie: member.cookie });
-  assert.equal(r.status, 403);
+  assert.equal((await call('/admin/course/qr?session=3', { cookie: admin.cookie })).status, 404);
 });
 
 test('the main admin can see and approve a request from any group', async () => {
   const group = db.prepare("select id from groups where name='Group 15'").get().id;
-  await call('/request', { body: { name: 'Fifteen', email: 'g15@example.local', password: 'member-pass-1234', group: String(group) } });
+  await signup({ body: { name: 'Fifteen', email: 'g15@example.local', password: 'member-pass-1234', group: String(group) } });
   const admin = await login('main@example.local');
   assert.match(await (await call('/admin', { cookie: admin.cookie })).text(), /g15@example\.local/);
   const r = await call('/admin/decide', { cookie: admin.cookie, body: { id: String(uid('g15@example.local')), decision: 'approve' } });
@@ -391,4 +394,28 @@ test('the main admin can remove a group admin, and others cannot', async () => {
   assert.equal((await call('/admin/remove-admin', { cookie: main.cookie, body: { id: String(id) } })).status, 303);
   assert.equal(db.prepare('select role from users where id=?').get(id).role, 'member');
   assert.equal(db.prepare('select count(*) n from sessions where user_id=?').get(id).n, 0);
+});
+
+test('invitations: create, join, and keep outsiders from seeing the organization', async () => {
+  for (const path of ['/login', '/request', '/nope']) assert.doesNotMatch(await (await call(path)).text(), /A\.C\.T\.S|ALLIANCE|acts_logo/);
+  assert.equal((await call('/acts_logo.png')).status, 404);
+  assert.equal((await call('/request', { body: { name: 'X' } })).status, 403);
+  const main = await login('main@example.local');
+  assert.equal((await call('/admin/invites', { cookie: main.cookie })).status, 200);
+  assert.match(await (await call('/admin', { cookie: main.cookie })).text(), /href="\/admin\/invites"/);
+  const group = db.prepare("select id from groups where name='Group 4'").get().id;
+  const made = await call('/admin/invites', { cookie: main.cookie, body: { group_id: String(group), max_uses: '1' } });
+  assert.equal(made.status, 200);
+  const token = /token=([a-f0-9]{64})/.exec(await made.text())[1];
+  assert.equal((await call('/admin/invites/qr?token=' + token, { cookie: main.cookie })).status, 200);
+  assert.equal((await call('/invite?token=' + token)).status, 200);
+  const join = email => call('/invite', { body: { token, name: 'Leader', email, password: 'leader-pass-123' } });
+  assert.equal((await join('first@example.local')).status, 200);
+  assert.equal(status('first@example.local'), 'pending');
+  assert.equal((await join('second@example.local')).status, 410);
+  const second = await call('/admin/invites', { cookie: main.cookie, body: { group_id: String(group), max_uses: '5' } });
+  const other = /token=([a-f0-9]{64})/.exec(await second.text())[1];
+  const id = db.prepare('select max(id) id from member_invites').get().id;
+  assert.equal((await call('/admin/invites/revoke', { cookie: main.cookie, body: { id: String(id) } })).status, 303);
+  assert.equal((await call('/invite?token=' + other)).status, 410);
 });
