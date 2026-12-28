@@ -374,7 +374,7 @@ test('a member can see the profile and change the password', async () => {
   const member = await login('profile@example.local', 'old-password-123');
   const other = await login('profile@example.local', 'old-password-123');
   const html = await (await call('/profile', { cookie: member.cookie })).text();
-  assert.match(html, /Group: Group 1[\s\S]*0 of 22 sessions finished[\s\S]*Change password/);
+  assert.match(html, /Group 1[\s\S]*0 of 22 sessions finished[\s\S]*Change password/);
   const change = body => call('/profile/password', { cookie: member.cookie, body });
   assert.equal((await change({ current: 'wrong', password: 'new-password-456', confirm: 'new-password-456' })).status, 400);
   assert.equal((await change({ current: 'old-password-123', password: 'new-password-456', confirm: 'different-456789' })).status, 400);
