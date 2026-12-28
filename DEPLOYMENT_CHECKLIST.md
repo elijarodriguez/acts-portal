@@ -6,7 +6,6 @@
 - [ ] Use Supabase Postgres for production relational data.
 - [ ] Use a private Supabase Storage bucket for course videos.
 - [ ] Use Resend for transactional email.
-- [ ] Use Vercel only if the frontend is later separated from the Node.js server.
 
 ## Before deployment
 
