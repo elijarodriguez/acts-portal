@@ -1,6 +1,6 @@
 # A.C.T.S. Member Portal
 
-Local, server-rendered member portal for the Alliance of Christian Teams in Saudi Arabia (A.C.T.S.). The project uses Node.js, native HTTP routing, SQLite, and no external runtime packages.
+Local, server-rendered member portal for the Alliance of Christian Teams in Saudi Arabia (A.C.T.S.). The project uses Node.js, native HTTP routing, SQLite for local development, and signed external video storage support for production.
 
 ## Requirements
 
@@ -45,10 +45,13 @@ The seed creates 15 placeholder groups. Existing databases are preserved; seed d
 
 ### Members
 
-- Request an account with name, email, password, and group.
+- Join only through a secure invitation link or invitation QR code.
+- Register with name, email, and password; the invitation assigns the group automatically.
 - Wait for approval by the assigned group administrator.
 - Log in only after approval.
 - View group-specific Home, News, About, Check in, Course, and Profile pages.
+- See a highlighted latest-announcement notification on Home.
+- Continue the 22-session course from a clear next-action button.
 - View the next schedule entry and latest group announcement on Home.
 - Re-apply after an account is removed or rejected.
 
@@ -60,6 +63,8 @@ The Profile page is currently read-only. Check in and Course pages are present a
 - View approved members, including contact, join date, and status.
 - Remove members with a confirmation step.
 - Create, edit, and delete group announcements and schedule entries.
+- Create invitation links or QR codes with seven-day expiration and configurable usage limits.
+- Cancel invitations and review invitation history.
 - Use responsive Requests, Attendance, Announcements, Schedule, and Members navigation.
 
 Attendance and QR check-in are implemented. Services are group-scoped, QR tokens are valid for 30 minutes, and attendance is validated server-side.
@@ -68,6 +73,7 @@ Attendance and QR check-in are implemented. Services are group-scoped, QR tokens
 
 - View group-level member, pending-request, and news totals.
 - Promote an existing approved member to group administrator.
+- Create invitations for any group, including the first leader of a group.
 - Keep the promoted member in their existing group with the same account and password.
 - View the append-only audit log.
 
@@ -85,6 +91,8 @@ Multiple group administrators are supported. Administrator removal/reassignment 
 - Escaped user-generated HTML output.
 - Append-only audit records protected by SQLite triggers.
 - `noindex`, clickjacking, and content-sniffing protections.
+- Neutral public sign-in page with no open sign-up button or group list.
+- Hashed, expiring, limited-use, revocable invitation tokens with audit events.
 - Database indexes for common group, news, session, and audit queries.
 
 Administrator two-factor authentication is planned for a later production-readiness phase.
@@ -105,8 +113,9 @@ Administrator two-factor authentication is planned for a later production-readin
 ## Current limitations and next phases
 
 - QR attendance and 30-minute QR tokens are implemented and covered by security tests.
-- Course sessions, sequential video progression, protected playback, downloads, course QR codes, and the Main Admin course editor are implemented for local/demo storage. The agreed 90% completion rule is not used; members explicitly mark sessions finished.
-- Certificates are not implemented.
+- Course sessions, sequential video progression, protected playback, downloads, and the Main Admin course editor are implemented. Members explicitly mark sessions finished; course-session QR codes are intentionally not used.
+- Production video storage supports signed Supabase Storage URLs; actual production upload and bucket configuration remain deployment tasks.
+- Certificates are implemented as protected PDF downloads after all 22 sessions are finished.
 - Administrator two-factor authentication is not implemented.
 - Password reset and member deletion-request workflows are not implemented.
 - Permanent versus soft deletion for announcements and schedules still requires confirmation.
@@ -114,7 +123,7 @@ Administrator two-factor authentication is planned for a later production-readin
 
 See [ROADMAP_TODO.md](ROADMAP_TODO.md) for the phased implementation plan.
 
-Note: the Supabase/Postgres files are prepared but are not connected to the live application database yet.
+Note: Supabase/Postgres schema and deployment configuration are prepared, but the application still uses SQLite locally and the production Postgres data-access migration is not complete.
 
 ## Production admin setup
 
