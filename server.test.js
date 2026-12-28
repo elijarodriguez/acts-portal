@@ -30,7 +30,7 @@ const uid = email => db.prepare('select id from users where email=?').get(email)
 test('a new request is pending and cannot log in', async () => {
   const g1 = db.prepare("select id from groups where name='Group 1'").get().id;
   const r = await signup({ body: { name: 'Test Member', email: 'm1@example.local', password: 'member-pass-1234', group: String(g1) } });
-  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('location'), '/login?msg=requested');
   assert.equal(status('m1@example.local'), 'pending');
   assert.equal((await login('m1@example.local', 'member-pass-1234')).r.status, 403);
 });
@@ -172,7 +172,7 @@ test('news forms are checked', async () => {
 test('a removed member can sign up again, but a pending or approved one cannot', async () => {
   assert.equal(status('m1@example.local'), 'removed');
   const body = { name: 'Test Member Again', email: 'm1@example.local', password: 'member-pass-1234', group: String(gid('Group 2')) };
-  assert.equal((await signup({ body })).status, 200);
+  assert.equal((await signup({ body })).headers.get('location'), '/login?msg=requested');
   assert.equal(status('m1@example.local'), 'pending');
   assert.equal(db.prepare("select group_id g from users where email='m1@example.local'").get().g, gid('Group 2'));
   assert.equal((await signup({ body })).status, 409);
@@ -410,7 +410,7 @@ test('invitations: create, join, and keep outsiders from seeing the organization
   assert.equal((await call('/admin/invites/qr?token=' + token, { cookie: main.cookie })).status, 200);
   assert.equal((await call('/invite?token=' + token)).status, 200);
   const join = email => call('/invite', { body: { token, consent: 'yes', name: 'Leader', email, password: 'leader-pass-123' } });
-  assert.equal((await join('first@example.local')).status, 200);
+  assert.equal((await join('first@example.local')).headers.get('location'), '/login?msg=requested');
   assert.equal(status('first@example.local'), 'pending');
   assert.equal((await join('second@example.local')).status, 410);
   const second = await call('/admin/invites', { cookie: main.cookie, body: { group_id: String(group), max_uses: '5' } });
@@ -446,4 +446,13 @@ test('joining needs consent and the privacy notice is readable without naming th
   assert.doesNotMatch(await notice.text(), /A\.C\.T\.S|ALLIANCE|church/i);
   const r = await signup({ body: { name: 'No Consent', email: 'noconsent@example.local', password: 'member-pass-1234', group: '1', consent: '' } });
   assert.equal(r.status, 400);
+});
+
+test('sign-in problems are shown on the sign-in form', async () => {
+  const r = await call('/login', { body: { email: 'who@example.local', password: 'nope' } });
+  assert.equal(r.status, 401);
+  const html = await r.text();
+  assert.match(html, /role="alert">Wrong email or password/);
+  assert.match(html, /value="who@example.local"/);
+  assert.match(html, /name="password"/);
 });
