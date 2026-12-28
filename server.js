@@ -13,6 +13,8 @@ const { handleAccounts } = require('./routes/accounts');
 const { handleCourse } = require('./routes/course');
 const { handleAdmin } = require('./routes/admin');
 const { createAttendanceRoute } = require('./routes/attendance');
+const mailer = require('./lib/mailer');
+const { handleHelp } = require('./routes/help');
 const { handleInvites } = require('./routes/invites');
 
 // Landscape award layout. Positions are fixed so the certificate is always one page.
@@ -63,7 +65,7 @@ function resolveCertificate(doc, member, reference, completedOn) {
   doc.end();
 }
 
-function createApp(db) {
+function createApp(db, { sendMail = mailer.sendMail } = {}) {
   const Q = (s, ...a) => db.prepare(s).get(...a);
   const A = (s, ...a) => db.prepare(s).all(...a);
   const R = (s, ...a) => db.prepare(s).run(...a);
@@ -78,7 +80,7 @@ function createApp(db) {
   const tooMany = res => send(res, 429, page('Too many attempts', '<p>Too many attempts. Please try again later.</p>'));
   const log = (uid, a, d) => R('insert into audit(user_id,action,detail) values(?,?,?)', uid ?? null, a, d ?? '');
   const csrfField = token => `<input type="hidden" name="_csrf" value="${esc(token || '')}">`;
-  const send = (res, code, body, h = {}) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': "default-src 'self'; img-src 'self' data:", ...h }); res.end(body); };
+  const send = (res, code, body, h = {}) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'same-origin', 'Content-Security-Policy': "default-src 'self'; img-src 'self' data:", ...h }); res.end(body); };
   const go = (res, to, h = {}) => send(res, 303, '', { Location: to, ...h });
   const readBody = req => new Promise((ok, no) => { let d = ''; req.on('data', c => { d += c; if (d.length > 10000) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(Object.fromEntries(new URLSearchParams(d)))); });
   const deny = res => send(res, 403, page('Not allowed', '<div class="state-card error-state"><span class="t">ACCESS RESTRICTED</span><h1>Not allowed</h1><p>You do not have permission to access this page or perform this action.</p><a class="btn" href="/">Return to portal</a></div>'));
@@ -139,8 +141,8 @@ function createApp(db) {
 
       if (p === '/') return go(res, me ? (me.role === 'member' ? '/home' : '/admin') : '/login');
 
-      const ctx = { p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, tabs, post1, esc, csrfField, randomToken, sha, hashPw, checkPw, auth, storage, courseRepo, overLimit, clientIp, tooMany, check, errPage, dup, adminSignup, today, stamp, upcoming, latest, when, fs, PDFDocument, QRCode, resolveCertificate };
-      for (const handle of [handleInvites, handleAccounts, handleCourse, handleAdmin]) {
+      const ctx = { p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, tabs, post1, esc, csrfField, randomToken, sha, hashPw, checkPw, auth, storage, courseRepo, overLimit, clientIp, tooMany, check, errPage, dup, adminSignup, today, stamp, upcoming, latest, when, fs, PDFDocument, QRCode, resolveCertificate, sendMail };
+      for (const handle of [handleHelp, handleInvites, handleAccounts, handleCourse, handleAdmin]) {
         if (await handle(ctx) !== false) return;
       }
 

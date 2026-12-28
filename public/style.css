@@ -87,3 +87,14 @@ main>.item{border-color:#2C3D57;border-left:4px solid #D3BA68;border-radius:14px
 .session-heading{background:transparent;border:0;padding:0}.session-heading progress{margin:10px 0 4px}.session-chip{display:inline-block;padding:4px 10px;border-radius:99px;background:#D3BA68;color:#0B1626;font-size:12px;font-weight:800}
 .session-actions{flex-direction:column}.session-actions button,.session-actions .btn{width:100%;min-height:52px}
 .session-heading{background:transparent!important;border-radius:0}
+/* Privacy consent */
+.check{flex-direction:row;align-items:flex-start;gap:10px;font-weight:500}.check input{min-height:0;width:22px;height:22px;flex:none;accent-color:#D3BA68}
+/* Admin pages */
+.tabs svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body:has(.tabs) h1{font-size:28px}body:has(.tabs) main>h2{margin-top:10px}
+.overview-stat{background:#12233A;border-color:#2C3D57;border-top:3px solid #D3BA68}.overview-stat strong{color:#F2EEE3}
+body:has(.tabs) .card,body:has(.tabs) main>.item{border-color:#2C3D57;border-radius:14px}
+.card.person{justify-content:flex-start;align-items:center!important;flex-wrap:wrap}.card.person>.avatar+span{flex:1;min-width:0;overflow-wrap:anywhere}.card.person>.row2,.card.person>.btn{margin-left:auto}
+.group-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.group-tile{background:#12233A;border:1px solid #2C3D57;border-radius:14px;padding:14px}.group-tile h3{margin:0;font-size:15px;color:#D3BA68}.group-tile .big{font-size:28px;font-weight:700;color:#F2EEE3}.group-tile small{font-size:12px;font-weight:500;color:#B9C2CE}.group-tile .muted{font-size:12px}
+@media(max-width:899px){.tabs a,.tabs strong{flex-direction:column;gap:3px;font-size:11px;min-width:72px;padding:6px 8px}.card.person>.row2,.card.person>.btn{width:100%}}
+@media(min-width:900px){body:has(.tabs) .tabs a,body:has(.tabs) .tabs strong{display:flex;align-items:center;gap:10px}body:has(.tabs) main{max-width:820px}}
