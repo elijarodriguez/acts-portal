@@ -8,23 +8,6 @@ async function handleAccounts(ctx) {
     }
     if (p === '/request' && post) {
       return send(res, 403, page('Invitation required', '<h1>Invitation required</h1><p>Account creation is available by invitation only.</p>'));
-      /* if (overLimit('signup|' + clientIp(req), 30, 3600e3) || overLimit('signup|all', 200, 3600e3)) return tooMany(res);
-      const name = (form.name || '').trim(), e = (form.email || '').trim().toLowerCase(), pw = form.password || '', g = form.group || '';
-      const errs = check(name, e, pw, g);
-      if (errs.length) return send(res, 400, errPage(errs));
-      const old = Q('select id,role,status,pw from users where email=?', e);
-      if (old && old.role !== 'member') return send(res, 409, page('Administrator account', adminSignup));
-      if (old && !(old.role === 'member' && (old.status === 'removed' || old.status === 'rejected'))) return send(res, 409, page('One account per email', dup));
-      if (old && !checkPw(pw, old.pw)) return send(res, 409, page('One account per email', dup));
-      if (old) {
-        R("update users set name=?,group_id=?,status='pending',requested_at=current_timestamp where id=?", name, Number(g), old.id);
-        R('delete from sessions where user_id=?', old.id);
-        log(old.id, 'account_requested_again', 'group ' + g);
-      } else {
-        const id = Number(R('insert into users(name,email,pw,group_id,requested_at) values(?,?,?,?,current_timestamp)', name, e, hashPw(pw), Number(g)).lastInsertRowid);
-        log(id, 'account_requested', 'group ' + g);
-      }
-      return send(res, 200, page('Request sent', '<h1>Request sent</h1><p>A group administrator will review it. You can log in once approved.</p>')); */
     }
 
     if (p === '/login' && !post)
