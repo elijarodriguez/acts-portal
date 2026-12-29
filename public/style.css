@@ -115,3 +115,145 @@ body:has(.tabs) .card,body:has(.tabs) main>.item{border-color:#2C3D57;border-rad
 @keyframes loading{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
 @keyframes spin{to{transform:rotate(360deg)}}@keyframes fade-in{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.page-loading,.page-loading::before{animation:none}.page-loading::before{width:100%}.loading-card i{animation-duration:2.5s}}
+/* Light mode: the switch, then the same rules with light colors. */
+.theme-toggle{width:auto;min-height:44px;margin:0 8px 0 auto;padding:0 12px;border-radius:99px;background:transparent;color:#D3BA68;border:1px solid #6B6244;font-size:13px;font-weight:700}.theme-toggle.floating{position:fixed;right:12px;bottom:12px;z-index:30;margin:0;background:#12233A}
+[data-theme=light]{color-scheme:light}
+[data-theme=light] body{background:#F6F4EE;color:#14213A}
+[data-theme=light] header.brand{border-bottom:1px solid #8A8F99;background:#FFFFFF}
+[data-theme=light] .bs{color:#6E5200}
+[data-theme=light] p{color:#4A5568}
+[data-theme=light] .auth-card{background:linear-gradient(145deg,#ECE8DC,#FFFFFF);border:1px solid #8A8F99}
+[data-theme=light] .label-help{color:#4A5568}
+[data-theme=light] .password-toggle{border:1px solid #8A8F99!important;color:#6E5200!important}
+[data-theme=light] .password-toggle:hover,[data-theme=light] .password-toggle.visible{background:#ECE8DC!important;border-color:#A8861F!important}
+[data-theme=light] input,[data-theme=light] select,[data-theme=light] textarea{border:1px solid #8A8F99;background:#FFFFFF;color:#14213A}
+[data-theme=light] input::placeholder,[data-theme=light] textarea::placeholder{color:#4A5568}
+[data-theme=light] input:user-invalid,[data-theme=light] select:user-invalid,[data-theme=light] textarea:user-invalid{border-color:#8A8F99}
+[data-theme=light] button:focus-visible,[data-theme=light] a:focus-visible,[data-theme=light] input:focus-visible,[data-theme=light] select:focus-visible,[data-theme=light] textarea:focus-visible{outline:3px solid #14213A}
+[data-theme=light] button.ghost{color:#6E5200;border:1px solid #A8861F}
+[data-theme=light] button.danger,[data-theme=light] .btn.danger{color:#14213A;border-color:#D8D2C2}
+[data-theme=light] button.danger:hover,[data-theme=light] .btn.danger:hover{color:#14213A}
+[data-theme=light] a{color:#6E5200}
+[data-theme=light] .btn{border:1px solid #A8861F;color:#6E5200}
+[data-theme=light] .card,[data-theme=light] .item{background:#FFFFFF;border:1px solid #8A8F99}
+[data-theme=light] .item p{color:#14213A}
+[data-theme=light] .state-card{border:1px solid #8A8F99;background:#FFFFFF}
+[data-theme=light] .error-state{border-color:#D8D2C2;background:linear-gradient(145deg,#FFFFFF,#FFFFFF)}
+[data-theme=light] .error-state .t{color:#4A5568}
+[data-theme=light] .empty-state{border:1px dashed #8A8F99;color:#4A5568}
+[data-theme=light] .feature-card{background:linear-gradient(135deg,#ECE8DC,#FFFFFF);border:1px solid #A8861F}
+[data-theme=light] .feature-card p{color:#14213A}
+[data-theme=light] .announcement-card{background:#FFFFFF;border-left:4px solid #A8861F}
+[data-theme=light] .announcement-card p{color:#14213A}
+[data-theme=light] .success{border:1px solid #A8861F;background:#ECE8DC;color:#14213A}
+[data-theme=light] .toast{border:1px solid #A8861F}
+[data-theme=light] .service-card.selected{border-color:#A8861F;background:#ECE8DC}
+[data-theme=light] .service-date{color:#14213A}
+[data-theme=light] .attendance-summary{background:linear-gradient(135deg,#ECE8DC,#FFFFFF);border:1px solid #A8861F}
+[data-theme=light] .stat-label{color:#4A5568}
+[data-theme=light] .stat strong{color:#14213A}
+[data-theme=light] .progress-track{background:#FFFFFF}
+[data-theme=light] .empty-state{border:1px dashed #8A8F99;color:#4A5568}
+[data-theme=light] .t{color:#6E5200}
+[data-theme=light] .muted{color:#4A5568}
+[data-theme=light] .role-label{border:1px solid #8A8F99;color:#6E5200}
+[data-theme=light] .nav{background:#FFFFFF;border-top:1px solid #8A8F99}
+[data-theme=light] .nav a{color:#4A5568}
+[data-theme=light] .nav a.on{color:#6E5200}
+[data-theme=light] .tabs a{border:1px solid #8A8F99;background:#FFFFFF}
+[data-theme=light] .tabs a:hover{background:#ECE8DC;border-color:#A8861F}
+[data-theme=light] .num{border:1.5px solid #A8861F;color:#6E5200}
+@media(max-width:899px){[data-theme=light] .tabs{background:#FFFFFF;border-top:1px solid #8A8F99}}
+@media(min-width:900px){[data-theme=light] body:has(.tabs) .tabs{background:#FFFFFF;border-right:1px solid #8A8F99}}
+[data-theme=light] .overview-stat{border:1px solid #8A8F99;background:linear-gradient(145deg,#ECE8DC,#FFFFFF)}
+[data-theme=light] .overview-stat span{color:#4A5568}
+[data-theme=light] .overview-stat strong{color:#6E5200}
+[data-theme=light] .confirm-dialog{border:1px solid #A8861F;background:#FFFFFF;color:#14213A}
+[data-theme=light] .qr-print{color:#6E5200;border:1px solid #A8861F}
+[data-theme=light] .course-hero{background:linear-gradient(145deg,#ECE8DC,#FFFFFF);border:1px solid #A8861F}
+[data-theme=light] .course-progress-header{color:#14213A}
+[data-theme=light] .course-progress-header span{color:#6E5200}
+[data-theme=light] .course-next{border-left:4px solid #A8861F;background:#FFFFFF}
+[data-theme=light] .course-next span:last-child{color:#4A5568}
+[data-theme=light] .course-session{border:1px solid #8A8F99;background:#FFFFFF}
+[data-theme=light] .course-session-number{border:1px solid #8A8F99;color:#6E5200}
+[data-theme=light] .course-available{border-color:#A8861F;background:#ECE8DC}
+[data-theme=light] .course-available .course-session-number{border-color:#A8861F}
+[data-theme=light] .course-locked .course-state{background:#ECE8DC;color:#14213A}
+[data-theme=light] .session-heading{background:linear-gradient(145deg,#ECE8DC,#FFFFFF);border:1px solid #A8861F}
+[data-theme=light] .video-placeholder{border:1px dashed #8A8F99;background:#FFFFFF;color:#4A5568}
+[data-theme=light] .video-placeholder strong{color:#14213A}
+[data-theme=light] .video-icon{border:1px solid #A8861F;color:#6E5200}
+[data-theme=light] .course-locked-state{border-color:#8A8F99}
+[data-theme=light] .course-session{color:#14213A}
+[data-theme=light] .course-session:hover{border-color:#A8861F;color:#14213A}
+[data-theme=light] .course-finished{border-color:#8A8F99;background:#ECE8DC}
+[data-theme=light] .course-finished .course-session-number{border-color:#8A8F99;color:#14213A}
+[data-theme=light] .course-video{border:1px solid #8A8F99;background:#FFFFFF}
+[data-theme=light] .course-editor-card{border:1px solid #8A8F99;background:#FFFFFF}
+[data-theme=light] .course-editor-number{border:1px solid #A8861F;color:#6E5200}
+[data-theme=light] .editor-status{background:#ECE8DC;color:#14213A}
+[data-theme=light] .eyebrow{color:#6E5200}
+[data-theme=light] .welcome-panel{border:1px solid #D8D2C2;background:radial-gradient(circle at 88% 8%,rgba(211,186,104,.2),transparent 34%),linear-gradient(135deg,#ECE8DC,#FFFFFF)}
+[data-theme=light] .welcome-panel p{color:#4A5568}
+[data-theme=light] .primary-action{border-color:#A8861F!important}
+[data-theme=light] .home-grid .feature-card{border-color:#D8D2C2;background:linear-gradient(145deg,#ECE8DC,#FFFFFF)}
+[data-theme=light] .quiet-link{color:#6E5200}
+[data-theme=light] .course-hero{border-color:#D8D2C2;background:radial-gradient(circle at 90% 0,rgba(211,186,104,.2),transparent 34%),linear-gradient(145deg,#ECE8DC,#FFFFFF)}
+[data-theme=light] .course-next{border-left-color:#A8861F;border:1px solid #D8D2C2;background:#FFFFFF}
+[data-theme=light] .course-session{border-color:#D8D2C2}
+[data-theme=light] .course-session:hover{border-color:#A8861F}
+[data-theme=light] .course-available{border-color:#A8861F;background:linear-gradient(135deg,#ECE8DC,#ECE8DC)}
+[data-theme=light] .course-available .course-session-number{border-color:#A8861F}
+[data-theme=light] .announcement-alert{border-color:#A8861F!important;background:linear-gradient(145deg,#ECE8DC,#ECE8DC)!important}
+[data-theme=light] .composer{background:#FFFFFF;border:1px solid #8A8F99}
+[data-theme=light] .composer-head input{background:#F6F4EE}
+[data-theme=light] .chip{color:#4A5568;background:#F6F4EE;border:1px solid #8A8F99}
+[data-theme=light] .composer-actions{border-top:1px solid #8A8F99}
+[data-theme=light] .welcome-panel,[data-theme=light] .course-hero,[data-theme=light] .session-heading,[data-theme=light] .home-grid .feature-card,[data-theme=light] .feature-card,[data-theme=light] .auth-card,[data-theme=light] .attendance-summary,[data-theme=light] .overview-stat,[data-theme=light] .course-available,[data-theme=light] .announcement-alert{background:#FFFFFF!important}
+[data-theme=light] .feature-card,[data-theme=light] .course-session,[data-theme=light] .auth-card{border-color:#D8D2C2}
+[data-theme=light] .course-available{border-color:#A8861F}
+[data-theme=light] .announcement-alert{border-color:#A8861F!important}
+[data-theme=light] .eyebrow,[data-theme=light] .t{color:#4A5568}
+[data-theme=light] progress{background:#ECE8DC}
+[data-theme=light] progress::-webkit-progress-bar{background:#ECE8DC}
+[data-theme=light] .hero{background:#FFFFFF;border:1px solid #D8D2C2;border-top:4px solid #A8861F}
+[data-theme=light] .ring-fill{stroke:#6E5200}
+[data-theme=light] .ring text{fill:#14213A}
+[data-theme=light] .home-grid .feature-card{border-left:4px solid #A8861F}
+[data-theme=light] .signin{border-color:#D8D2C2;border-top:4px solid #A8861F}
+[data-theme=light] .details{background:#FFFFFF;border:1px solid #D8D2C2}
+[data-theme=light] .details div+div{border-top:1px solid #D8D2C2}
+[data-theme=light] .details dt{color:#4A5568}
+[data-theme=light] .fold{border:1px solid #D8D2C2;background:#FFFFFF}
+[data-theme=light] .fold summary::after{color:#6E5200}
+[data-theme=light] .fold summary:focus-visible{outline:3px solid #14213A}
+[data-theme=light] .scan-card{background:#FFFFFF;border:1px solid #D8D2C2;border-top:4px solid #A8861F}
+[data-theme=light] .scan-card svg{stroke:#6E5200}
+[data-theme=light] .event{background:#FFFFFF;border:1px solid #D8D2C2}
+[data-theme=light] .announcement-card{border:1px solid #D8D2C2;border-left:4px solid #A8861F}
+[data-theme=light] .motto h2{color:#6E5200}
+[data-theme=light] main>.item{border-color:#D8D2C2;border-left:4px solid #A8861F}
+[data-theme=light] .overview-stat{background:#FFFFFF;border-color:#D8D2C2;border-top:3px solid #A8861F}
+[data-theme=light] .overview-stat strong{color:#14213A}
+[data-theme=light] body:has(.tabs) .card,[data-theme=light] body:has(.tabs) main>.item{border-color:#D8D2C2}
+[data-theme=light] .group-tile{background:#FFFFFF;border:1px solid #D8D2C2}
+[data-theme=light] .group-tile h3{color:#6E5200}
+[data-theme=light] .group-tile .big{color:#14213A}
+[data-theme=light] .group-tile small{color:#4A5568}
+[data-theme=light] .table-wrap{border:1px solid #D8D2C2}
+[data-theme=light] .groups th,[data-theme=light] .groups td{border-top:1px solid #D8D2C2}
+[data-theme=light] .groups thead th{color:#4A5568}
+[data-theme=light] .groups th:first-child{color:#6E5200}
+[data-theme=light] .notice{border:1px solid #8A8F99;background:#FFFFFF;color:#14213A}
+[data-theme=light] .invite-link-card code{background:#F6F4EE}
+[data-theme=light] .invite-actions button+button{color:#6E5200}
+[data-theme=light] .groups thead th{background:#FFFFFF}
+[data-theme=light] .loading-card{background:#FFFFFF;border:1px solid #D8D2C2}
+[data-theme=light] .loading-card i{border:4px solid #D8D2C2;border-top-color:#A8861F}
+[data-theme=light] .loading-card span{color:#14213A}
+[data-theme=light] .loading-card small{color:#4A5568}
+[data-theme=light] .theme-toggle{color:#6E5200;border:1px solid #8A8F99}
+[data-theme=light] .theme-toggle.floating{background:#FFFFFF}
+[data-theme=light] .bs{color:#6E5200}[data-theme=light] .overview-stat,[data-theme=light] .feature-card,[data-theme=light] .card,[data-theme=light] .item{box-shadow:0 1px 3px rgba(20,33,58,.08)}
+[data-theme=light] .ring-bg{stroke:#E6E1D3}[data-theme=light] .ring-fill{stroke:#A8861F}

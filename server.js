@@ -129,6 +129,7 @@ function createApp(db, { sendMail = mailer.sendMail } = {}) {
     try {
       const u0 = new URL(req.url, 'http://x'), p = u0.pathname, post = req.method === 'POST';
       if (p === '/style.css') { res.writeHead(200, { 'Content-Type': 'text/css', 'Cache-Control': 'public, max-age=86400' }); return res.end(fs.readFileSync(__dirname + '/public/style.css')); }
+      if (p === '/theme.js') { res.writeHead(200, { 'Content-Type': 'application/javascript', 'Cache-Control': 'public, max-age=86400' }); return res.end(fs.readFileSync(__dirname + '/public/theme.js')); }
       if (p === '/app.js') { res.writeHead(200, { 'Content-Type': 'application/javascript', 'Cache-Control': 'public, max-age=86400' }); return res.end(fs.readFileSync(__dirname + '/public/app.js')); }
       if (p === '/acts_logo.png') {
         // The logo names the organization, so signed-out visitors do not get it.
