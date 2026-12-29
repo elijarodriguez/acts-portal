@@ -1,6 +1,13 @@
 'use strict';
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Give icon-only controls a consistent descriptive tooltip. Visible text labels remain the primary cue.
+  document.querySelectorAll('button[aria-label], a[aria-label]').forEach(control => {
+    if (!control.textContent.trim() && !control.dataset.tooltip) {
+      control.dataset.tooltip = control.getAttribute('aria-label');
+    }
+  });
+
   const inviteLink = document.querySelector('[data-invite-link]');
   const inviteStatus = document.querySelector('[data-invite-status]');
   const copyInvite = document.querySelector('[data-copy-invite]');
@@ -28,10 +35,12 @@ document.addEventListener('DOMContentLoaded', () => {
     toggle.innerHTML = eyeOpen;
     toggle.title = 'Show password';
     toggle.setAttribute('aria-label', 'Show password');
+    toggle.dataset.tooltip = 'Show password';
     toggle.addEventListener('click', () => {
       const visible = input.type === 'text';
       input.type = visible ? 'password' : 'text';
       toggle.setAttribute('aria-label', visible ? 'Show password' : 'Hide password');
+      toggle.dataset.tooltip = visible ? 'Show password' : 'Hide password';
       toggle.title = visible ? 'Show password' : 'Hide password';
       toggle.innerHTML = visible ? eyeOpen : eyeClosed;
       toggle.classList.toggle('visible', !visible);
