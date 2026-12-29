@@ -1,6 +1,24 @@
 'use strict';
 
 document.addEventListener('DOMContentLoaded', () => {
+  const inviteLink = document.querySelector('[data-invite-link]');
+  const inviteStatus = document.querySelector('[data-invite-status]');
+  const copyInvite = document.querySelector('[data-copy-invite]');
+  const shareInvite = document.querySelector('[data-share-invite]');
+  if (inviteLink && copyInvite) copyInvite.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(inviteLink.dataset.inviteLink);
+      if (inviteStatus) inviteStatus.textContent = 'Link copied.';
+    } catch { if (inviteStatus) inviteStatus.textContent = 'Copy failed. Select the link and copy it.'; }
+  });
+  if (shareInvite) {
+    if (!navigator.share) shareInvite.hidden = true;
+    else shareInvite.addEventListener('click', async () => {
+      try { await navigator.share({ title: 'Member invitation', text: 'Use this link to join the group.', url: inviteLink.dataset.inviteLink }); }
+      catch (error) { if (error.name !== 'AbortError' && inviteStatus) inviteStatus.textContent = 'Sharing was not completed.'; }
+    });
+  }
+
   document.querySelectorAll('.password-field input[type="password"]').forEach(input => {
     const toggle = document.createElement('button');
     toggle.type = 'button';

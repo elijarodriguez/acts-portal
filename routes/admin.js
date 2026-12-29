@@ -6,7 +6,7 @@ async function handleAdmin(ctx) {
   const { p, post, me, form, u0, res, Q, A, R, send, go, deny, log, page, bar, tabs, post1, esc, today, stamp } = ctx;
     if (p === '/admin' || p === '/admin/members') {
       if (!me) return go(res, '/login');
-      const msg = { added: 'Group admin added.', demoted: 'Group admin removed. They are now a member of their group.', removed: 'Member removed.' }[u0.searchParams.get('msg')];
+      const msg = { added: 'Group admin added.', demoted: 'Group admin removed. They are now a member of their group.', removed: 'Member removed.', approved: 'Member approved successfully.', rejected: 'Request rejected successfully.' }[u0.searchParams.get('msg')];
       const note = msg ? `<p><strong>${msg}</strong></p>` : '';
       if (me.role === 'group_admin') {
         const g = (await Q('select name from groups where id=?', me.group_id));
@@ -63,7 +63,7 @@ async function handleAdmin(ctx) {
       const r = st && (await R("update users set status=?,joined_at=case when ?='approved' then current_timestamp else joined_at end where id=? and (?='main_admin' or group_id=?) and role='member' and status='pending'", st, st, id, me.role, me.group_id));
       if (!r || !r.changes) return send(res, 404, page('Not found', '<p>Request not found.</p>'));
       (await log(me.id, 'request_' + st, 'user ' + id));
-      return go(res, '/admin');
+      return go(res, `/admin?msg=${st === 'approved' ? 'approved' : 'rejected'}`);
     }
     if (p === '/admin/remove' && !post) {
       if (!me || me.role !== 'group_admin') return deny(res);
