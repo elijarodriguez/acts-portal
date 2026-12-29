@@ -20,7 +20,7 @@ function createCourseRepository(db) {
       return Boolean(row && row.finished);
     },
     markFinished(memberId, sessionId) {
-      return run('insert into member_course_progress(member_id,session_id,finished,finished_at) values(?,?,1,current_timestamp) on conflict(member_id,session_id) do update set finished=1,finished_at=coalesce(finished_at,current_timestamp)', memberId, sessionId);
+      return run('insert into member_course_progress(member_id,session_id,finished,finished_at) values(?,?,1,current_timestamp) on conflict(member_id,session_id) do update set finished=1,finished_at=coalesce(member_course_progress.finished_at,current_timestamp)', memberId, sessionId);
     },
     updateContent(sessionId, title, videoKey) {
       return run('update course_sessions set title=?,video_key=?,updated_at=current_timestamp where id=?', title, videoKey || null, sessionId);

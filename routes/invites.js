@@ -1,0 +1,54 @@
+'use strict';
+
+async function handleInvites(ctx) {
+  const { p, post, me, form, u0, res, Q, A, R, send, go, deny, log, page, bar, tabs, post1, esc, csrfField, randomToken, sha, hashPw, check, errPage } = ctx;
+  if (p === '/invite' && !post) {
+    const token = (u0.searchParams.get('token') || '').trim();
+    if (!/^[a-f0-9]{64}$/.test(token)) return send(res, 400, page('Invalid invitation', '<h1>Invalid invitation</h1><p>This invitation link is not valid.</p>'));
+    const invite = (await Q('select i.id,i.max_uses,i.use_count from member_invites i where i.token_hash=? and i.use_count<i.max_uses and i.revoked_at is null and i.expires_at>?', sha(token), Date.now()));
+    if (!invite) return send(res, 410, page('Invitation expired', '<h1>Invitation unavailable</h1><p>This invitation has expired, been used, or been revoked.</p>'));
+    return send(res, 200, page('Join your group', `<div class="auth-card"><span class="t">MEMBER INVITATION</span><h1>Join your group</h1><p>Create your member account.</p><form method="post" action="/invite"><input type="hidden" name="token" value="${esc(token)}">${csrfField(me ? me.csrf_token : '')}<label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Email<input name="email" type="email" required maxlength="200" autocomplete="email"></label><label>Password <span class="label-help">12 or more characters</span><input name="password" type="password" minlength="12" required autocomplete="new-password"></label><label class="check"><input type="checkbox" name="consent" value="yes" required><span>I have read the <a href="/privacy" target="_blank" rel="noopener">privacy notice</a> and agree to my information being used this way.</span></label><button>Create account</button></form></div>`));
+  }
+  if (p === '/invite' && post) {
+    if (ctx.overLimit('invite|' + ctx.clientIp(ctx.req), 30, 3600e3) || ctx.overLimit('invite|all', 300, 3600e3)) return ctx.tooMany(res);
+    const token = (form.token || '').trim(), invite = (await Q('select i.id,i.group_id,i.max_uses,i.use_count from member_invites i where i.token_hash=? and i.use_count<i.max_uses and i.revoked_at is null and i.expires_at>?', sha(token), Date.now()));
+    if (!invite) return send(res, 410, page('Invitation expired', '<h1>Invitation unavailable</h1><p>This invitation has expired, been used, or been revoked.</p>'));
+    const name=(form.name||'').trim(), email=(form.email||'').trim().toLowerCase(), password=form.password||'', errors=(await check(name,email,password,String(invite.group_id)));
+    const back = `<p><a href="/invite?token=${esc(token)}">Back</a></p>`;
+    if (form.consent !== 'yes') errors.push('Please tick the box to agree to the privacy notice.');
+    if (errors.length) return send(res, 400, page('Check your details', `<h1>Please fix this</h1>${errors.map(x=>`<p>${esc(x)}</p>`).join('')}${back}`));
+    // A removed or rejected member may return, but only with the old password.
+    const old = (await Q('select id,role,status,pw from users where email=?', email));
+    if (old && !(old.role === 'member' && (old.status === 'removed' || old.status === 'rejected') && ctx.checkPw(password, old.pw))) return send(res, 409, page('Unable to create account', `<h1>Unable to create account</h1><p>This email cannot be used for a new account.</p>${back}`));
+    let userId;
+    if (old) {
+      userId = old.id;
+      (await R("update users set name=?,group_id=?,status='pending',requested_at=current_timestamp where id=?", name, invite.group_id, userId));
+      (await R('delete from sessions where user_id=?', userId));
+    } else userId = Number((await R("insert into users(name,email,pw,group_id,status,requested_at) values(?,?,?,?,'pending',current_timestamp)", name, email, hashPw(password), invite.group_id)).lastInsertRowid);
+    const updated=(await R('update member_invites set use_count=use_count+1,used_at=case when use_count+1>=max_uses then ? else used_at end,redeemed_user_id=? where id=? and use_count<max_uses and revoked_at is null and expires_at>?',Date.now(),userId,invite.id,Date.now()));
+    if (!updated.changes) { if (!old) (await R('delete from users where id=?',userId)); return send(res,409,page('Invitation unavailable','<h1>Invitation unavailable</h1><p>This invitation was already used.</p>')); }
+    (await log(userId,'privacy_accepted','draft notice'));
+    (await log(userId,'invite_redeemed',`invite ${invite.id} group ${invite.group_id}`));
+    (await log(userId,'invite_registration_pending',`invite ${invite.id} group ${invite.group_id}`));
+    return go(res,'/login?msg=requested');
+  }
+  if (p === '/admin/invites' && !post) {
+    if (!me) return go(res,'/login'); if (me.role !== 'group_admin' && me.role !== 'main_admin') return deny(res);
+    const groupId=me.role==='main_admin'&&/^\d+$/.test(u0.searchParams.get('group')||'')?Number(u0.searchParams.get('group')):(me.group_id||(await Q('select id from groups order by id limit 1')).id), g=(await Q('select name from groups where id=?',groupId)), rows=(await A('select id,expires_at,used_at,revoked_at,created_at,max_uses,use_count from member_invites where group_id=? order by id desc',groupId));
+    const list=rows.map(i=>`<div class="card"><span><strong>${i.revoked_at?'Cancelled':i.expires_at<=Date.now()?'Expired':i.use_count>=i.max_uses?'Limit reached':'Active'}</strong><br><span class="muted">${i.use_count}/${i.max_uses} uses · Created ${esc(i.created_at)}</span></span>${!i.revoked_at&&i.expires_at>Date.now()&&i.use_count<i.max_uses?post1('/admin/invites/revoke',{id:i.id},'Cancel','ghost',me.csrf_token):''}</div>`).join('')||'<p class="empty-state">No invitations yet.</p>';
+    const groups=me.role==='main_admin'?`<label>Group<select name="group_id" required>${(await A('select id,name from groups order by name')).map(x=>`<option value="${x.id}"${x.id===groupId?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:'';
+    return send(res,200,page('Member invitations',`${bar(me)}<h1>Invite members</h1><p>${esc(g.name)}</p>${tabs('/admin/invites',me.role==='main_admin'?[['/admin','Overview'],['/admin/audit','Audit log'],['/admin/certificates','Certificates']]:[['/admin','Requests'],['/admin/invites','Invitations'],['/admin/attendance','Attendance'],['/admin/news','Announcements'],['/admin/schedule','Schedule'],['/admin/members','Members']])}<p>Each invitation expires in 7 days. Set how many people may use it.</p><form method="post" action="/admin/invites" class="composer">${groups}<label>Number of uses<input name="max_uses" type="number" min="1" max="100" value="1" required></label><button>Create invitation link</button></form>${me.role==='main_admin'?`<form method="get" action="/admin/invites" class="picker"><label>Show history for<select name="group">${(await A('select id,name from groups order by id')).map(x=>`<option value="${x.id}"${x.id===groupId?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label><button class="ghost">Show</button></form>`:''}<h2>Invitation history</h2>${list}`));
+  }
+  if (p === '/admin/invites' && post) {
+    if (!me || (me.role !== 'group_admin' && me.role !== 'main_admin')) return deny(res);
+    const groupId=me.role==='main_admin'&&/^\d+$/.test(form.group_id||'')?Number(form.group_id):me.group_id; if(!(await Q('select id from groups where id=?',groupId)))return send(res,404,page('Group not found','<p>Group not found.</p>')); const maxUses=Math.min(100,Math.max(1,Number(form.max_uses)||1)), token=randomToken(), expires=Date.now()+7*24*60*60*1000, result=(await R('insert into member_invites(group_id,token_hash,created_by,expires_at,max_uses) values(?,?,?,?,?)',groupId,sha(token),me.id,expires,maxUses)); const id=Number(result.lastInsertRowid); (await log(me.id,'invite_created',`invite ${id} group ${groupId} expires ${expires}; max uses ${maxUses}`));
+    const origin=process.env.PUBLIC_URL||`${process.env.NODE_ENV==='production'?'https':'http'}://${ctx.req.headers.host}`, link=`${origin}/invite?token=${token}`;
+    return send(res,200,page('Invitation created',`${bar(me)}<h1>Invitation created</h1><p>Share this link with up to ${maxUses} member${maxUses===1?'':'s'}. It expires in 7 days.</p><div class="item"><code>${esc(link)}</code></div><p><a class="btn" href="/admin/invites/qr?token=${token}">Show QR code</a> <a class="btn" href="/admin/invites">Back to invitations</a></p>`));
+  }
+  if (p === '/admin/invites/qr' && !post) { if(!me|| (me.role!=='group_admin'&&me.role!=='main_admin'))return deny(res); const token=u0.searchParams.get('token')||'', invite=(await Q('select id from member_invites where token_hash=? and (created_by=? or ?=1) and revoked_at is null and expires_at>?',sha(token),me.id,me.role==='main_admin'?1:0,Date.now())); if(!invite)return send(res,404,page('Invitation unavailable','<p>Invitation unavailable.</p>')); const image=await ctx.QRCode.toDataURL(`${process.env.PUBLIC_URL||`${process.env.NODE_ENV==='production'?'https':'http'}://${ctx.req.headers.host}`}/invite?token=${token}`,{errorCorrectionLevel:'M',margin:2,width:320}); return send(res,200,page('Invitation QR code',`${bar(me)}<h1>Invitation QR code</h1><div class="item qr-card"><img class="qr" src="${image}" alt="Invitation QR code"><p>Scan this code to join the group.</p></div><a class="btn" href="/admin/invites">Back to invitations</a>`)); }
+  if (p === '/admin/invites/revoke' && post) { if(!me||(me.role!=='group_admin'&&me.role!=='main_admin'))return deny(res); const id=/^\d+$/.test(form.id||'')?Number(form.id):-1, changed=(await R('update member_invites set revoked_at=? where id=? and (?=1 or group_id=?) and used_at is null and revoked_at is null',Date.now(),id,me.role==='main_admin'?1:0,me.group_id)); if(!changed.changes)return send(res,404,page('Not found','<p>Invitation not found.</p>')); (await log(me.id,'invite_revoked',`invite ${id}`)); return go(res,'/admin/invites'); }
+  return false;
+}
+
+module.exports = { handleInvites };

@@ -113,3 +113,13 @@ Administrator two-factor authentication is planned for a later production-readin
 - Official group names, course content, video hosting, and certificate wording are still client dependencies.
 
 See [ROADMAP_TODO.md](ROADMAP_TODO.md) for the phased implementation plan.
+
+Note: the Supabase/Postgres files are prepared but are not connected to the live application database yet.
+
+## Production admin setup
+
+With `NODE_ENV=production`, demo accounts are disabled and no demo logins are created. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12 or more characters) in Render; the main admin is created at startup when none exists. Local demo accounts require development mode.
+
+## Database
+
+SQLite (`data.db`) is used by default. To use Supabase Postgres set `DB_PROVIDER=postgres` and `DATABASE_URL` to the **Session pooler** connection string (port 5432). Tables are created automatically in a `portal` schema. `supabase/schema.sql` and `rls.sql` are not used by the app. To run the tests on Postgres, set `TEST_DATABASE_URL` to a local, disposable database.
