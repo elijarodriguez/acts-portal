@@ -8,7 +8,7 @@ function createNewsRoute() {
     if (p === '/news' && !post) {
       if (!me) return go(res, '/login');
       if (me.role !== 'member') return go(res, '/admin');
-      send(res, 200, page('News', `${bar(me, '/news')}<h1>News</h1><h2>Schedule</h2>${(await upcoming(me.group_id, 100)).map(evHtml).join('') || '<p>Nothing scheduled yet.</p>'}<h2>Announcements</h2>${(await latest(me.group_id, 100)).map(anHtml).join('') || '<p>No announcements yet.</p>'}`));
+      send(res, 200, page('News', `${bar(me, '/news')}<h1>News</h1><h2>Schedule</h2>${(await upcoming(me.group_id, 100)).map(evHtml).join('') || '<p class="empty-state">Nothing scheduled yet. Your group admin can add the next event.</p>'}<h2>Announcements</h2>${(await latest(me.group_id, 100)).map(anHtml).join('') || '<p class="empty-state">No announcements yet. New updates from your group will appear here.</p>'}`));
       return true;
     }
     if (p === '/admin/news' && !post) {

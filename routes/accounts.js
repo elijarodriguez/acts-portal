@@ -18,7 +18,7 @@ async function handleAccounts(ctx) {
     if (p === '/login' && !post) return signIn(200);
     if (p === '/login' && post) {
       const e = (form.email || '').trim().toLowerCase(), key = e + '|' + req.socket.remoteAddress;
-      if (overLimit('login|' + clientIp(req), 100, 900e3)) return tooMany(res);
+      if (overLimit('login|' + clientIp(req), 600, 900e3)) return tooMany(res);
       const attempt = auth.loginFailure(key);
       if (attempt.limited) return signIn(429, 'Too many attempts. Please try again in a few minutes.', e);
       const u = (await Q('select * from users where email=?', e));
@@ -72,7 +72,7 @@ async function handleAccounts(ctx) {
       const announcement = (await latest(me.group_id, 1))[0];
       const courseFinished = (await Q('select count(*) n from member_course_progress where member_id=? and finished=1', me.id)).n;
       const coursePercent = Math.round((courseFinished / 22) * 100);
-      const serviceCard = nextService ? `<div class="feature-card"><span class="t">NEXT SERVICE</span><h2>${esc(nextService.title)}</h2>${when(nextService.event_date, nextService.event_time, nextService.place)}</div>` : '<div class="feature-card"><span class="t">NEXT SERVICE</span><p>Nothing scheduled yet.</p></div>';
+      const serviceCard = nextService ? `<div class="feature-card"><span class="t">NEXT SERVICE</span><h2>${esc(nextService.title)}</h2>${when(nextService.event_date, nextService.event_time, nextService.place)}</div>` : '<div class="feature-card"><span class="t">NEXT SERVICE</span><p>No service is scheduled yet. Check back after your group admin posts one.</p></div>';
       const announcementCard = announcement ? `<div class="feature-card announcement-alert" role="status"><span class="eyebrow">🔔 LATEST UPDATE</span><h2>${esc(announcement.title)}</h2><p class="pre">${esc(announcement.body)}</p><p class="muted">Posted ${esc(stamp(announcement.created_at))}</p><a class="quiet-link" href="/news">Read all updates →</a></div>` : '<div class="feature-card"><span class="eyebrow">UPDATES</span><p>No announcements yet.</p></div>';
       const certificateLink = courseFinished === 22 ? '<a class="btn" href="/certificate">Download certificate</a>' : '';
       return send(res, 200, page('Home', `${bar(me, '/home')}<section class="hero"><svg class="ring" viewBox="0 0 42 42" role="img" aria-label="${courseFinished} of 22 sessions finished"><circle class="ring-bg" cx="21" cy="21" r="18"/><circle class="ring-fill" cx="21" cy="21" r="18" pathLength="22" stroke-dasharray="${courseFinished} 22" transform="rotate(-90 21 21)"/><text x="21" y="22.5">${courseFinished}/22</text></svg><div><p>Welcome back,</p><h1>${esc(me.name.split(' ')[0])}</h1><p>${courseFinished < 22 ? `Next: Session ${courseFinished + 1}` : 'Course completed'}</p></div><a class="btn primary-action" href="/course">${courseFinished < 22 ? 'Continue your course' : 'Review your course'}</a></section><div class="home-grid">${serviceCard}${announcementCard}</div><a class="quiet-link" href="/news">See all group updates →</a>`));

@@ -51,15 +51,23 @@ async function openPostgres(connectionString, { schema = 'portal' } = {}) {
   const ssl = local ? false : ca ? { ca } : { rejectUnauthorized: false };
   url.searchParams.delete('sslmode');
   const pool = new Pool({ connectionString: url.toString(), ssl, max: 8 });
-  pool.on('connect', client => { client.query(`set search_path to ${schema}`); });
   pool.on('error', error => console.error('Database connection error:', error.message));
 
+  const prepared = new WeakSet();
   const query = async (sql, params) => {
+    const client = await pool.connect();
     try {
-      return await pool.query(sql, params);
+      // Each new connection selects the schema before its first query.
+      if (!prepared.has(client)) {
+        await client.query(`set search_path to ${schema}`);
+        prepared.add(client);
+      }
+      return await client.query(sql, params);
     } catch (error) {
       if (error.code === '23505') error.message = 'UNIQUE constraint failed: ' + error.message;
       throw error;
+    } finally {
+      client.release();
     }
   };
 
