@@ -18,7 +18,7 @@ async function handleAccounts(ctx) {
     if (p === '/login' && !post) return signIn(200);
     if (p === '/login' && post) {
       const e = (form.email || '').trim().toLowerCase(), key = e + '|' + req.socket.remoteAddress;
-      if (overLimit('login|' + clientIp(req), 100, 900e3)) return tooMany(res);
+      if (overLimit('login|' + clientIp(req), 600, 900e3)) return tooMany(res);
       const attempt = auth.loginFailure(key);
       if (attempt.limited) return signIn(429, 'Too many attempts. Please try again in a few minutes.', e);
       const u = (await Q('select * from users where email=?', e));
