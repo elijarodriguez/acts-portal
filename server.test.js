@@ -466,3 +466,11 @@ test('sign-in problems are shown on the sign-in form', async () => {
   assert.match(html, /value="who@example.local"/);
   assert.match(html, /name="password"/);
 });
+
+test('each admin role gets the same menu on every page', async () => {
+  const menu = async (path, cookie) => [...(await (await call(path, { cookie })).text()).split('<nav class="tabs"')[1].split('</nav>')[0].matchAll(/<span>([^<]+)<\/span>/g)].map(m => m[1]).join();
+  const main = await login('main@example.local');
+  for (const path of ['/admin', '/admin/invites', '/admin/course', '/admin/audit', '/admin/certificates']) assert.equal(await menu(path, main.cookie), 'Overview,Invitations,Course content,Audit log,Certificates', path);
+  const group = await login('admin1@example.local');
+  for (const path of ['/admin', '/admin/invites', '/admin/attendance', '/admin/news', '/admin/schedule', '/admin/members']) assert.equal(await menu(path, group.cookie), 'Requests,Invitations,Attendance,Announcements,Schedule,Members', path);
+});
