@@ -50,7 +50,7 @@ async function openPostgres(connectionString, { schema = 'portal' } = {}) {
   // With Supabase's CA certificate the server is verified; without it the link is only encrypted.
   const ssl = local ? false : ca ? { ca } : { rejectUnauthorized: false };
   url.searchParams.delete('sslmode');
-  const pool = new Pool({ connectionString: url.toString(), ssl, max: 8 });
+  const pool = new Pool({ connectionString: url.toString(), ssl, max: 8, idleTimeoutMillis: 10 * 60000, keepAlive: true });
   pool.on('error', error => console.error('Database connection error:', error.message));
 
   const prepared = new WeakSet();
