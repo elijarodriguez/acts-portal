@@ -375,12 +375,17 @@ document.addEventListener('DOMContentLoaded', () => {
   const openCode = raw => {
     let url;
     try { url = new URL(raw); } catch { setStatus('That QR code is not a valid attendance link.'); return; }
-    if (url.origin !== location.origin || url.pathname !== '/check-in' || !/^\\d+$/.test(url.searchParams.get('service') || '') || !/^[a-f0-9]{64}$/.test(url.searchParams.get('token') || '')) {
+    const service = url.searchParams.get('service') || '';
+    const token = url.searchParams.get('token') || '';
+    if (url.pathname !== '/check-in' || !/^\d+$/.test(service) || !/^[a-f0-9]{64}$/i.test(token)) {
       setStatus('This is not a valid A.C.T.S. attendance QR code. Please scan the code displayed by your group admin.');
       return;
     }
+    // The admin QR may use PUBLIC_URL (a canonical Render hostname) while the
+    // member opened the app through a custom domain. Keep navigation on the
+    // currently-open app host, using only the validated service and token.
     stop();
-    location.assign(url.href);
+    location.assign(`/check-in?service=${encodeURIComponent(service)}&token=${encodeURIComponent(token)}`);
   };
   const scanFrame = async () => {
     if (!scanning || !detector || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) { if (scanning) animationFrame = requestAnimationFrame(scanFrame); return; }
