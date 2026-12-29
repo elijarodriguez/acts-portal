@@ -7,7 +7,7 @@ const page = (title, body) => {
   const securedBody = match ? body.replace(/<form method="post"([^>]*)>/g, `<form method="post"$1><input type="hidden" name="_csrf" value="${match[1]}">`) : body;
   // Only signed-in pages (they carry the identity bar) may name the organization.
   const neutral = !securedBody.includes('<div class="bar">');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${neutral ? 'Member Portal' : esc(title)}</title><link rel="stylesheet" href="/style.css?v=12"></head><body>${neutral ? '' : '<header class="brand"><img class="logo" src="/acts_logo.png" alt="A.C.T.S. logo"><div><div class="bn">A.C.T.S.</div><div class="bs">ALLIANCE OF CHRISTIAN TEAMS IN SAUDI ARABIA</div></div></header>'}<main>${securedBody}</main><script src="/app.js?v=6" defer></script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${neutral ? 'Member Portal' : esc(title)}</title><link rel="stylesheet" href="/style.css?v=13"></head><body>${neutral ? '' : '<header class="brand"><img class="logo" src="/acts_logo.png" alt="A.C.T.S. logo"><div><div class="bn">A.C.T.S.</div><div class="bs">ALLIANCE OF CHRISTIAN TEAMS IN SAUDI ARABIA</div></div></header>'}<main>${securedBody}</main><script src="/app.js?v=6" defer></script></body></html>`;
 };
 
 const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -16,7 +16,11 @@ const icons = { '/home': 'M3 11l9-7 9 7M5 10v10h14V10', '/check-in': 'M4 4h6v6H4
 
 const bar = (user, current) => `<div class="bar"><div class="identity"><strong>${esc(user.name)}</strong><span class="role-label">${user.role === 'member' ? 'MEMBER' : user.role === 'group_admin' ? 'GROUP ADMIN' : 'MAIN ADMIN'}</span></div><form method="post" action="/logout"><input type="hidden" name="_csrf" value="${esc(user.csrf_token || '')}"><button class="ghost">Log out</button></form></div>${user.role === 'member' ? `<nav class="nav">${[['/home', 'Home'], ['/check-in', 'Check in'], ['/course', 'Course'], ['/profile', 'Profile'], ['/about', 'About']].map(([href, label]) => `<a href="${href}"${href === current ? ' class="on"' : ''}>${icon(icons[href])}<span>${label}</span></a>`).join('')}</nav>` : ''}`;
 
-const tabs = (current, items) => { const navItems = items.some(([href]) => href === '/admin/course') ? items : items.some(([href]) => href === '/admin/audit') ? [['/admin', 'Overview'], ['/admin/invites', 'Invitations'], ['/admin/course', 'Course content'], ...items.filter(([href]) => href !== '/admin')] : items; return `<nav class="tabs" id="admin-navigation" aria-label="Administration navigation">${navItems.map(([href, label]) => href === current ? `<strong aria-current="page">${icon(icons[href] || '')}<span>${label}</span></strong>` : `<a href="${href}">${icon(icons[href] || '')}<span>${label}</span></a>`).join('')}</nav>`; };
+// One fixed menu per role, so it is the same on every page.
+const mainMenu = [['/admin', 'Overview'], ['/admin/invites', 'Invitations'], ['/admin/course', 'Course content'], ['/admin/audit', 'Audit log'], ['/admin/certificates', 'Certificates']];
+const groupMenu = [['/admin', 'Requests'], ['/admin/invites', 'Invitations'], ['/admin/attendance', 'Attendance'], ['/admin/news', 'Announcements'], ['/admin/schedule', 'Schedule'], ['/admin/members', 'Members']];
+
+const tabs = (current, items) => { const navItems = items.some(([href]) => href === '/admin/audit') ? mainMenu : groupMenu; return `<nav class="tabs" id="admin-navigation" aria-label="Administration navigation">${navItems.map(([href, label]) => href === current ? `<strong aria-current="page">${icon(icons[href] || '')}<span>${label}</span></strong>` : `<a href="${href}">${icon(icons[href] || '')}<span>${label}</span></a>`).join('')}</nav>`; };
 
 const post1 = (action, fields, label, className = '', csrf = '') => `<form method="post" action="${action}">${Object.entries({ ...fields, _csrf: csrf }).map(([key, value]) => `<input type="hidden" name="${key}" value="${esc(value)}">`).join('')}<button class="${className}">${label}</button></form>`;
 
