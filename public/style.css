@@ -261,3 +261,35 @@ body:has(.tabs) .card,body:has(.tabs) main>.item{border-color:#2C3D57;border-rad
 [data-theme=light] .ring-bg{stroke:#E6E1D3}[data-theme=light] .ring-fill{stroke:#A8861F}
 .theme-toggle{width:44px;height:44px;flex:none;padding:0;margin:0 0 0 auto;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center}.theme-toggle.floating{top:12px;right:12px;bottom:auto}
 header.brand>div{min-width:0}.next-session-action{margin:0;min-height:52px;display:flex;align-items:center;justify-content:center}
+
+
+/* Theme toggle: animated icon, clear focus, and comfortable touch feedback. */
+.theme-toggle{position:relative;width:46px;height:46px;min-width:46px;min-height:46px;flex:none;padding:0;margin:0 0 0 auto;display:inline-flex;align-items:center;justify-content:center;border:1px solid #6B6244;border-radius:50%;background:transparent;color:#D3BA68;box-shadow:none;transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .16s ease}
+.theme-toggle:hover{background:rgba(211,186,104,.13);border-color:#D3BA68;color:#F2D982;box-shadow:0 4px 12px rgba(211,186,104,.16);transform:translateY(-1px)}
+.theme-toggle:active{transform:scale(.91);box-shadow:none}
+.theme-toggle .theme-icon{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.theme-toggle.is-changing .theme-icon{animation:theme-icon-pop .42s cubic-bezier(.2,.8,.2,1)}
+.theme-toggle.floating{position:fixed;top:12px;right:12px;bottom:auto;z-index:30;margin:0;background:#12233A}
+[data-theme=light] .theme-toggle{color:#6E5200;border-color:#A8861F;background:rgba(255,255,255,.88)}
+[data-theme=light] .theme-toggle:hover{background:#FFF2CE;border-color:#8A6A17;color:#543E00}
+[data-theme=light] .theme-toggle.floating{background:#FFFFFF}
+@keyframes theme-icon-pop{0%{opacity:.55;transform:rotate(-35deg) scale(.72)}65%{opacity:1;transform:rotate(12deg) scale(1.12)}100%{transform:rotate(0) scale(1)}}
+
+/* Short contextual tooltips. They appear on mouse hover and keyboard focus, not as a mobile-only dependency. */
+.nav a[data-tooltip],.tabs a[data-tooltip],.tabs strong[data-tooltip],.theme-toggle[data-tooltip],.password-toggle[data-tooltip]{position:relative}
+.nav a[data-tooltip]::after,.tabs a[data-tooltip]::after,.tabs strong[data-tooltip]::after,.theme-toggle[data-tooltip]::after,.password-toggle[data-tooltip]::after{content:attr(data-tooltip);position:absolute;left:50%;bottom:calc(100% + 10px);z-index:60;width:max-content;max-width:min(240px,calc(100vw - 28px));padding:8px 10px;border:1px solid #6B6244;border-radius:8px;background:#07101D;color:#F2EEE3;font-size:12px;font-weight:600;line-height:1.35;text-align:center;white-space:normal;box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,4px);transition:opacity .14s ease,transform .14s ease,visibility .14s ease}
+.nav a[data-tooltip]:hover::after,.nav a[data-tooltip]:focus-visible::after,.tabs a[data-tooltip]:hover::after,.tabs a[data-tooltip]:focus-visible::after,.tabs strong[data-tooltip]:focus-visible::after,.theme-toggle[data-tooltip]:hover::after,.theme-toggle[data-tooltip]:focus-visible::after,.password-toggle[data-tooltip]:hover::after,.password-toggle[data-tooltip]:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.theme-toggle[data-tooltip]::after{left:auto;right:0;transform:translateY(4px);text-align:left}
+.theme-toggle[data-tooltip]:hover::after,.theme-toggle[data-tooltip]:focus-visible::after{transform:translateY(0)}
+[data-theme=light] .nav a[data-tooltip]::after,[data-theme=light] .tabs a[data-tooltip]::after,[data-theme=light] .tabs strong[data-tooltip]::after,[data-theme=light] .theme-toggle[data-tooltip]::after,[data-theme=light] .password-toggle[data-tooltip]::after{background:#14213A;border-color:#8A8F99;color:#FFFFFF}
+
+/* Consistent press feedback on touch screens; navigation labels stay visible without hover. */
+.nav a,.tabs a,.btn,.password-toggle{transition:background-color .16s ease,color .16s ease,border-color .16s ease,transform .16s ease}
+.nav a:active,.tabs a:active,.btn:active{transform:scale(.97)}
+@media(hover:none){.nav a:hover,.tabs a:hover,.theme-toggle:hover{transform:none;box-shadow:none}.nav a:active,.tabs a:active,.theme-toggle:active,.btn:active{transform:scale(.96)}}
+
+/* Keep theme changes gentle without animating layout or interfering with controls. */
+body,header.brand,.nav,.tabs,.card,.item,.auth-card,.state-card,.feature-card,.announcement-card,.fold,input,select,textarea{transition:background-color .22s ease,color .22s ease,border-color .22s ease,box-shadow .22s ease}
+:root{color-scheme:dark}
+[data-theme=light]{color-scheme:light}
+@media(prefers-reduced-motion:reduce){.theme-toggle.is-changing .theme-icon{animation:none}.theme-toggle,.nav a,.tabs a,.btn{transition:none}}
