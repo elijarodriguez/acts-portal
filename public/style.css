@@ -275,13 +275,11 @@ header.brand>div{min-width:0}.next-session-action{margin:0;min-height:52px;displ
 [data-theme=light] .theme-toggle.floating{background:#FFFFFF}
 @keyframes theme-icon-pop{0%{opacity:.55;transform:rotate(-35deg) scale(.72)}65%{opacity:1;transform:rotate(12deg) scale(1.12)}100%{transform:rotate(0) scale(1)}}
 
-/* Short contextual tooltips. They appear on mouse hover and keyboard focus, not as a mobile-only dependency. */
+/* Viewport-aware contextual tooltips. Position is calculated in app.js and clamped to the screen. */
 .nav a[data-tooltip],.tabs a[data-tooltip],.tabs strong[data-tooltip],.theme-toggle[data-tooltip],.password-toggle[data-tooltip]{position:relative}
-.nav a[data-tooltip]::after,.tabs a[data-tooltip]::after,.tabs strong[data-tooltip]::after,.theme-toggle[data-tooltip]::after,.password-toggle[data-tooltip]::after{content:attr(data-tooltip);position:absolute;left:50%;bottom:calc(100% + 10px);z-index:60;width:max-content;max-width:min(240px,calc(100vw - 28px));padding:8px 10px;border:1px solid #6B6244;border-radius:8px;background:#07101D;color:#F2EEE3;font-size:12px;font-weight:600;line-height:1.35;text-align:center;white-space:normal;box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,4px);transition:opacity .14s ease,transform .14s ease,visibility .14s ease}
-.nav a[data-tooltip]:hover::after,.nav a[data-tooltip]:focus-visible::after,.tabs a[data-tooltip]:hover::after,.tabs a[data-tooltip]:focus-visible::after,.tabs strong[data-tooltip]:focus-visible::after,.theme-toggle[data-tooltip]:hover::after,.theme-toggle[data-tooltip]:focus-visible::after,.password-toggle[data-tooltip]:hover::after,.password-toggle[data-tooltip]:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
-.theme-toggle[data-tooltip]::after{left:auto;right:0;transform:translateY(4px);text-align:left}
-.theme-toggle[data-tooltip]:hover::after,.theme-toggle[data-tooltip]:focus-visible::after{transform:translateY(0)}
-[data-theme=light] .nav a[data-tooltip]::after,[data-theme=light] .tabs a[data-tooltip]::after,[data-theme=light] .tabs strong[data-tooltip]::after,[data-theme=light] .theme-toggle[data-tooltip]::after,[data-theme=light] .password-toggle[data-tooltip]::after{background:#14213A;border-color:#8A8F99;color:#FFFFFF}
+.portal-tooltip{position:fixed;z-index:10000;max-width:min(260px,calc(100vw - 24px));width:max-content;padding:9px 11px;border:1px solid #6B6244;border-radius:9px;background:#07101D;color:#F2EEE3;font-size:12px;font-weight:650;line-height:1.4;text-align:center;white-space:normal;overflow-wrap:anywhere;box-shadow:0 8px 22px rgba(0,0,0,.32);pointer-events:none;opacity:1;visibility:visible}
+.portal-tooltip[hidden]{display:none}
+[data-theme=light] .portal-tooltip{background:#14213A;border-color:#8A8F99;color:#FFFFFF}
 
 /* Consistent press feedback on touch screens; navigation labels stay visible without hover. */
 .nav a,.tabs a,.btn,.password-toggle{transition:background-color .16s ease,color .16s ease,border-color .16s ease,transform .16s ease}
@@ -294,25 +292,7 @@ body,header.brand,.nav,.tabs,.card,.item,.auth-card,.state-card,.feature-card,.a
 [data-theme=light]{color-scheme:light}
 @media(prefers-reduced-motion:reduce){.theme-toggle.is-changing .theme-icon{animation:none}.theme-toggle,.nav a,.tabs a,.btn{transition:none}}
 
-/* Mobile UX refinement: hover tooltips are desktop-only. On touch devices,
-   navigation labels remain visible and descriptions must not float off-screen. */
-@media (hover: none), (pointer: coarse) {
-  .nav a[data-tooltip]::after,
-  .tabs a[data-tooltip]::after,
-  .tabs strong[data-tooltip]::after,
-  .theme-toggle[data-tooltip]::after,
-  .password-toggle[data-tooltip]::after {
-    content: none !important;
-    display: none !important;
-  }
-  .nav a:focus-visible,
-  .tabs a:focus-visible,
-  .tabs strong:focus-visible,
-  .theme-toggle:focus-visible,
-  .password-toggle:focus-visible {
-    outline-offset: 2px;
-  }
-}
+
 
 /* Keep the loading dialog comfortable on narrow phones and above safe areas. */
 @media (max-width: 600px) {
