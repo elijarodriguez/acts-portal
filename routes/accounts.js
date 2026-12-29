@@ -21,30 +21,30 @@ async function handleAccounts(ctx) {
       if (overLimit('login|' + clientIp(req), 100, 900e3)) return tooMany(res);
       const attempt = auth.loginFailure(key);
       if (attempt.limited) return signIn(429, 'Too many attempts. Please try again in a few minutes.', e);
-      const u = Q('select * from users where email=?', e);
+      const u = (await Q('select * from users where email=?', e));
       if (!(u && checkPw(form.password || '', u.pw))) {
-        log(u && u.id, 'login_failed', e);
+        (await log(u && u.id, 'login_failed', e));
         return signIn(401, 'Wrong email or password.', e);
       }
       if (u.status === 'pending') return signIn(403, 'Your account is waiting for approval.', e);
       if (u.status !== 'approved') return signIn(403, 'This account is not active. Please contact your group admin.', e);
       auth.clearLoginFailures(key);
-      const session = auth.createSession(u.id);
-      log(u.id, 'login', '');
+      const session = (await auth.createSession(u.id));
+      (await log(u.id, 'login', ''));
       return go(res, '/', { 'Set-Cookie': `sid=${session.token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800${process.env.NODE_ENV === 'production' ? '; Secure' : ''}` });
     }
     if (p === '/logout' && post) {
       const m = /(?:^|; )sid=([a-f0-9]{64})/.exec(req.headers.cookie || '');
-      if (m) auth.removeSession(m[1]);
-      if (me) log(me.id, 'logout', '');
+      if (m) (await auth.removeSession(m[1]));
+      if (me) (await log(me.id, 'logout', ''));
       return go(res, '/login', { 'Set-Cookie': 'sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0' });
     }
 
     if (p === '/profile' && !post) {
       if (!me) return go(res, '/login');
       if (me.role !== 'member') return go(res, '/admin');
-      const g = Q('select name from groups where id=?', me.group_id);
-      const finished = Q('select count(*) n from member_course_progress where member_id=? and finished=1', me.id).n;
+      const g = (await Q('select name from groups where id=?', me.group_id));
+      const finished = (await Q('select count(*) n from member_course_progress where member_id=? and finished=1', me.id)).n;
       const percent = Math.round((finished / 22) * 100);
       const msg = u0.searchParams.get('msg') === 'password' ? '<div class="success" role="status">Your password was changed.</div>' : '';
       return send(res, 200, page('Profile', `${bar(me, '/profile')}<h1>Profile</h1>${msg}<section class="hero"><span class="avatar big" aria-hidden="true">${esc(String(me.name).trim().charAt(0).toUpperCase())}</span><div><h2>${esc(me.name)}</h2><p>${esc(g ? g.name : 'No group')}</p></div></section><dl class="details"><div><dt>Email</dt><dd>${esc(me.email)}</dd></div>${me.joined_at ? `<div><dt>Joined</dt><dd>${esc(stamp(me.joined_at))}</dd></div>` : ''}</dl><section class="hero"><svg class="ring" viewBox="0 0 42 42" role="img" aria-label="${finished} of 22 sessions finished"><circle class="ring-bg" cx="21" cy="21" r="18"/><circle class="ring-fill" cx="21" cy="21" r="18" pathLength="22" stroke-dasharray="${finished} 22" transform="rotate(-90 21 21)"/><text x="21" y="22.5">${finished}/22</text></svg><div><h2>Course progress</h2><p>${finished} of 22 sessions finished</p></div>${finished >= 22 ? '<a class="btn primary-action" href="/certificate">Download certificate</a>' : '<p class="span">Finish all 22 sessions to get your certificate.</p>'}</section><p><a href="/privacy">Privacy notice</a></p><details class="fold"><summary>Change password</summary><form method="post" action="/profile/password">${csrfField(me.csrf_token)}<label>Current password<input name="current" type="password" autocomplete="current-password" required></label><label>New password (12 or more characters)<input name="password" type="password" autocomplete="new-password" minlength="12" required></label><label>Repeat new password<input name="confirm" type="password" autocomplete="new-password" minlength="12" required></label><button>Change password</button></form></details>`));
@@ -57,20 +57,20 @@ async function handleAccounts(ctx) {
       if (!checkPw(current, me.pw)) return fail('Your current password is not correct.');
       if (next.length < 12 || next.length > 200) return fail('Use 12 to 200 characters for the new password.');
       if (next !== (form.confirm || '')) return fail('The two new passwords do not match.');
-      R('update users set pw=? where id=?', hashPw(next), me.id);
+      (await R('update users set pw=? where id=?', hashPw(next), me.id));
       // Sign out every other device that still has a session.
       const sid = /(?:^|; )sid=([a-f0-9]{64})/.exec(req.headers.cookie || '');
-      R('delete from sessions where user_id=? and token<>?', me.id, sha(sid[1]));
-      log(me.id, 'password_changed', 'own account');
+      (await R('delete from sessions where user_id=? and token<>?', me.id, sha(sid[1])));
+      (await log(me.id, 'password_changed', 'own account'));
       return go(res, '/profile?msg=password');
     }
     if (p === '/home') {
       if (!me) return go(res, '/login');
       if (me.role !== 'member') return go(res, '/admin');
-      const g = Q('select name from groups where id=?', me.group_id);
-      const nextService = upcoming(me.group_id, 1)[0];
-      const announcement = latest(me.group_id, 1)[0];
-      const courseFinished = Q('select count(*) n from member_course_progress where member_id=? and finished=1', me.id).n;
+      const g = (await Q('select name from groups where id=?', me.group_id));
+      const nextService = (await upcoming(me.group_id, 1))[0];
+      const announcement = (await latest(me.group_id, 1))[0];
+      const courseFinished = (await Q('select count(*) n from member_course_progress where member_id=? and finished=1', me.id)).n;
       const coursePercent = Math.round((courseFinished / 22) * 100);
       const serviceCard = nextService ? `<div class="feature-card"><span class="t">NEXT SERVICE</span><h2>${esc(nextService.title)}</h2>${when(nextService.event_date, nextService.event_time, nextService.place)}</div>` : '<div class="feature-card"><span class="t">NEXT SERVICE</span><p>Nothing scheduled yet.</p></div>';
       const announcementCard = announcement ? `<div class="feature-card announcement-alert" role="status"><span class="eyebrow">🔔 LATEST UPDATE</span><h2>${esc(announcement.title)}</h2><p class="pre">${esc(announcement.body)}</p><p class="muted">Posted ${esc(stamp(announcement.created_at))}</p><a class="quiet-link" href="/news">Read all updates →</a></div>` : '<div class="feature-card"><span class="eyebrow">UPDATES</span><p>No announcements yet.</p></div>';
