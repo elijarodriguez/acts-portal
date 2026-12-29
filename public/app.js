@@ -136,3 +136,40 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 });
+
+// A progress bar, then a spinner card, show that the next page is on its way.
+(() => {
+  const bar = document.createElement('div');
+  bar.className = 'page-loading';
+  bar.setAttribute('role', 'status');
+  bar.hidden = true;
+  const card = document.createElement('div');
+  card.className = 'loading-card';
+  const spinner = document.createElement('i');
+  spinner.setAttribute('aria-hidden', 'true');
+  const text = document.createElement('span');
+  text.textContent = 'Loading…';
+  const slow = document.createElement('small');
+  card.append(spinner, text, slow);
+  bar.append(card);
+  let timer, slowTimer;
+  const show = () => {
+    clearTimeout(timer);
+    clearTimeout(slowTimer);
+    slow.textContent = '';
+    slowTimer = setTimeout(() => { slow.textContent = 'Still working. Please wait.'; }, 6000);
+    // Fast pages change before this fires, so the bar does not flash.
+    timer = setTimeout(() => { if (!bar.isConnected) document.body.append(bar); bar.hidden = false; }, 250);
+  };
+  const hide = () => { clearTimeout(timer); clearTimeout(slowTimer); bar.hidden = true; };
+  window.addEventListener('pageshow', hide);
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[href]');
+    if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || link.target === '_blank' || link.hasAttribute('download')) return;
+    const url = new URL(link.href, location.href);
+    // File downloads stay on the same page, so no bar for them.
+    if (url.origin !== location.origin || url.pathname === '/certificate' || url.pathname === '/course/download' || (url.hash && url.pathname === location.pathname && url.search === location.search)) return;
+    show();
+  });
+  document.addEventListener('submit', event => { if (!event.defaultPrevented) show(); });
+})();
