@@ -14,6 +14,7 @@ const { handleCourse } = require('./routes/course');
 const { handleAdmin } = require('./routes/admin');
 const { createAttendanceRoute } = require('./routes/attendance');
 const mailer = require('./lib/mailer');
+const { openPostgres } = require('./pg-db');
 const { handleHelp } = require('./routes/help');
 const { handleInvites } = require('./routes/invites');
 
@@ -70,7 +71,7 @@ function createApp(db, { sendMail = mailer.sendMail } = {}) {
   const A = (s, ...a) => db.prepare(s).all(...a);
   const R = (s, ...a) => db.prepare(s).run(...a);
   const auth = createAuth(db, Q);
-  const storage = createStorage(undefined, { forceLocal: db && db.constructor && db.constructor.name === 'DatabaseSync' });
+  const storage = createStorage(undefined, { forceLocal: process.env.VIDEO_STORAGE !== 'supabase' });
   const courseRepo = createCourseRepository(db);
   const handleNews = createNewsRoute();
   const handleAttendance = createAttendanceRoute();
@@ -86,12 +87,12 @@ function createApp(db, { sendMail = mailer.sendMail } = {}) {
   const deny = res => send(res, 403, page('Not allowed', '<div class="state-card error-state"><span class="t">ACCESS RESTRICTED</span><h1>Not allowed</h1><p>You do not have permission to access this page or perform this action.</p><a class="btn" href="/">Return to portal</a></div>'));
   const dup = '<h1>One account per email</h1><p>This email already has an account or request. Each email can be used for only one account and one group.</p><p><a href="/login">Log in instead</a></p>';
   const adminSignup = '<h1>Administrator account</h1><p>This email belongs to an administrator account. Group administrators and main administrators do not need to sign up as members.</p><p><a href="/login">Log in instead</a></p>';
-  const check = (name, e, pw, g) => {
+  const check = async (name, e, pw, g) => {
     const errs = [];
     if (!name || name.length > 100) errs.push('Please enter a full name.');
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) errs.push('Please enter a full email address like name@example.com.');
     if (pw.length < 12) errs.push('The password needs 12 or more characters.');
-    if (!/^\d+$/.test(g) || !Q('select id from groups where id=?', Number(g))) errs.push('Please choose a group.');
+    if (!/^\d+$/.test(g) || !(await Q('select id from groups where id=?', Number(g)))) errs.push('Please choose a group.');
     return errs;
   };
   const errPage = errs => page('Check your details', `<h1>Please fix this</h1>${errs.map(x => `<p>${esc(x)}</p>`).join('')}<p><a href="/request">Back</a></p>`);
@@ -131,13 +132,13 @@ function createApp(db, { sendMail = mailer.sendMail } = {}) {
       if (p === '/app.js') { res.writeHead(200, { 'Content-Type': 'application/javascript', 'Cache-Control': 'public, max-age=86400' }); return res.end(fs.readFileSync(__dirname + '/public/app.js')); }
       if (p === '/acts_logo.png') {
         // The logo names the organization, so signed-out visitors do not get it.
-        if (!auth.currentUser(req)) { res.writeHead(404, { 'Cache-Control': 'no-store' }); return res.end(); }
+        if (!(await auth.currentUser(req))) { res.writeHead(404, { 'Cache-Control': 'no-store' }); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=86400' }); return res.end(fs.readFileSync(__dirname + '/acts_logo.png'));
       }
       if (post) { const o = req.headers.origin; if (o && new URL(o).host !== req.headers.host) return deny(res); }
-      const me = auth.currentUser(req), form = post ? await readBody(req) : {};
-      if (me) me.csrf_token = auth.csrfToken(req);
-      if (post && me && !auth.validCsrf(req, form._csrf)) return deny(res);
+      const me = (await auth.currentUser(req)), form = post ? await readBody(req) : {};
+      if (me) me.csrf_token = (await auth.csrfToken(req));
+      if (post && me && !(await auth.validCsrf(req, form._csrf))) return deny(res);
 
       if (p === '/') return go(res, me ? (me.role === 'member' ? '/home' : '/admin') : '/login');
 
@@ -156,7 +157,7 @@ function createApp(db, { sendMail = mailer.sendMail } = {}) {
         return send(res, 200, page('About', `${bar(me, '/about')}<h1>About us</h1><section class="hero motto"><p>Our philosophy</p><h2>By His Grace, Our Jobs, For His Glory</h2></section><div class="item"><h2>Vision</h2><p>The Alliance of Christian Teams in Saudi Arabia, otherwise known as A.C.T.S. sending out armies of missionaries to reach the unreached in the Middle East, and in the Continent of Asia, especially in the Philippines and Beyond for the Lord Jesus Christ, as the waters cover the sea.</p></div><div class="item"><h2>Mission</h2><p>Uniting small churches. While equipping them for ministries. To plant more churches, And further building and strengthening up the body of Christ for the Evangelization of the Philippines of the Continent of Asia, of the Middle East and Beyond.</p></div><h2>Core values</h2>${vals.map(v => `<div class="item vals"><span class="num">${v[0]}</span><div><span class="t">${esc(v[1])}</span><p>${esc(v[2])}</p></div></div>`).join('')}<h2>2027 goals</h2>${goals.map((x, i) => `<div class="item vals"><span class="num">${i + 1}</span><h2>${esc(x)}</h2></div>`).join('')}`));
       }
       if (p === '/news' || p === '/admin/schedule' || p.startsWith('/admin/news')) {
-        if (handleNews({ p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, tabs, post1, esc, today, longDate, stamp, newsCheck, upcoming, latest, evHtml, anHtml, errPage, when }) || res.writableEnded) return;
+        if ((await handleNews({ p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, tabs, post1, esc, today, longDate, stamp, newsCheck, upcoming, latest, evHtml, anHtml, errPage, when })) || res.writableEnded) return;
       }
       send(res, 404, page('Not found', '<div class="state-card error-state"><span class="t">PAGE NOT FOUND</span><h1>This page is unavailable</h1><p>The page may have moved or the link may be incorrect.</p><a class="btn" href="/">Return to portal</a></div>'));
     } catch (err) {
@@ -168,10 +169,15 @@ function createApp(db, { sendMail = mailer.sendMail } = {}) {
 
 module.exports = { openDb, seed, createApp };
 
-if (require.main === module) {
-  const db = openDb(__dirname + '/data.db'); seed(db);
+async function start() {
+  // Postgres is opt-in, so local work keeps using the SQLite file.
+  const db = process.env.DB_PROVIDER === 'postgres' ? await openPostgres(process.env.DATABASE_URL) : openDb(__dirname + '/data.db');
+  await seed(db);
   const PORT = Number(process.env.PORT || 3000);
   const HOST = '0.0.0.0';
-  const server = createApp(db);
-  server.listen(PORT, HOST, () => console.log(`Server running on ${HOST}:${PORT}`));
+  createApp(db).listen(PORT, HOST, () => console.log(`Server running on ${HOST}:${PORT} using ${db.kind || 'sqlite'}`));
+}
+
+if (require.main === module) {
+  start().catch(error => { console.error('Could not start:', error.message); process.exit(1); });
 }

@@ -6,10 +6,10 @@ async function handleCourse(ctx) {
     if (p === '/certificate' && !post) {
       if (!me) return go(res, '/login');
       if (me.role !== 'member') return deny(res);
-      const finished = Q('select count(*) n from member_course_progress where member_id=? and finished=1', me.id).n;
+      const finished = (await Q('select count(*) n from member_course_progress where member_id=? and finished=1', me.id)).n;
       if (finished < 22) return send(res, 403, page('Certificate unavailable', `<div class="state-card error-state"><span class="t">CERTIFICATE LOCKED</span><h1>Complete all 22 sessions first</h1><p>You have completed ${finished} of 22 sessions.</p><a class="btn" href="/course">Return to course</a></div>`));
       // The course is complete when the last of the 22 sessions was finished (shown in Saudi time).
-    const last = Q('select max(finished_at) at from member_course_progress where member_id=? and finished=1', me.id).at;
+    const last = (await Q('select max(finished_at) at from member_course_progress where member_id=? and finished=1', me.id)).at;
     const completed = last ? new Date(String(last).replace(' ', 'T') + 'Z') : new Date();
     const completedOn = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Riyadh', year: 'numeric', month: 'long', day: 'numeric' }).format(completed);
     const reference = `ACTS-${new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Riyadh', year: 'numeric' }).format(completed)}-${String(me.id).padStart(4, '0')}`;
@@ -26,10 +26,10 @@ async function handleCourse(ctx) {
       if (!me) return send(res, 401, page('Log in required', '<h1>Log in required</h1><p>Please log in to watch this session.</p>'));
       if (me.role !== 'member') return deny(res);
       const number = Number(u0.searchParams.get('session'));
-      const session = Q('select id,session_number,video_key from course_sessions where session_number=?', number);
+      const session = (await Q('select id,session_number,video_key from course_sessions where session_number=?', number));
       if (!session || !Number.isInteger(number) || number < 1 || number > 22) return send(res, 404, page('Video not found', '<h1>Video not found</h1>'));
       if (number > 1) {
-        const progress = Q('select count(*) n from member_course_progress mcp join course_sessions cs on cs.id=mcp.session_id where mcp.member_id=? and mcp.finished=1 and cs.session_number<?', me.id, number);
+        const progress = (await Q('select count(*) n from member_course_progress mcp join course_sessions cs on cs.id=mcp.session_id where mcp.member_id=? and mcp.finished=1 and cs.session_number<?', me.id, number));
         if (!progress || progress.n < number - 1) return send(res, 403, page('Session locked', `<h1>Session locked</h1><p>Finish Session ${number - 1} first.</p>`));
       }
       const filePath = storage.localPath(session.video_key);
@@ -56,9 +56,9 @@ async function handleCourse(ctx) {
       if (!me) return send(res, 401, page('Log in required', '<h1>Log in required</h1><p>Please log in to download this session.</p>'));
       if (me.role !== 'member') return deny(res);
       const number = Number(u0.searchParams.get('session'));
-      const session = Q('select id,session_number,video_key from course_sessions where session_number=?', number);
+      const session = (await Q('select id,session_number,video_key from course_sessions where session_number=?', number));
       if (!session || !Number.isInteger(number) || number < 1 || number > 22) return send(res, 404, page('Video not found', '<h1>Video not found</h1>'));
-      const progress = Q('select finished from member_course_progress where member_id=? and session_id=?', me.id, session.id);
+      const progress = (await Q('select finished from member_course_progress where member_id=? and session_id=?', me.id, session.id));
       if (!progress || !progress.finished) return send(res, 403, page('Download unavailable', `<div class="state-card error-state"><span class="t">DOWNLOAD UNAVAILABLE</span><h1>Finish Session ${number} first</h1><p>You can download this video after completing the session.</p><a class="btn" href="/course?session=${number}">Back to session</a></div>`));
       const filePath = storage.localPath(session.video_key);
       if (storage.kind === 'supabase') return go(res, await storage.getDownloadUrl(session.video_key));
@@ -74,22 +74,22 @@ async function handleCourse(ctx) {
       if (me.role !== 'member') return go(res, '/admin');
       if (p === '/course/finish' && post) {
         const number = Number(form.session);
-        const session = courseRepo.findByNumber(number);
+        const session = (await courseRepo.findByNumber(number));
         if (!session || !Number.isInteger(number) || number < 1 || number > 22) return send(res, 404, page('Session not found', '<div class="state-card error-state"><h1>Session not found</h1></div>'));
         if (number > 1) {
-          const progress = Q('select count(*) n from member_course_progress mcp join course_sessions cs on cs.id=mcp.session_id where mcp.member_id=? and mcp.finished=1 and cs.session_number=?', me.id, number - 1);
+          const progress = (await Q('select count(*) n from member_course_progress mcp join course_sessions cs on cs.id=mcp.session_id where mcp.member_id=? and mcp.finished=1 and cs.session_number=?', me.id, number - 1));
           if (!progress || progress.n < 1) return send(res, 403, page('Session locked', `<div class="state-card error-state"><h1>Session locked</h1><p>Finish Session ${number - 1} first.</p><a class="btn" href="/course">Back to course</a></div>`));
         }
-        courseRepo.markFinished(me.id, session.id);
-        log(me.id, 'course_session_finished', `session ${number}`);
+        (await courseRepo.markFinished(me.id, session.id));
+        (await log(me.id, 'course_session_finished', `session ${number}`));
         return go(res, `/course?session=${number}&finished=1`);
       }
       if (p === '/course' && u0.searchParams.has('session')) {
         const number = Number(u0.searchParams.get('session'));
         if (!Number.isInteger(number) || number < 1 || number > 22) return send(res, 404, page('Session not found', `<div class="state-card error-state"><span class="t">SESSION NOT FOUND</span><h1>This session is unavailable</h1><p>Choose a session from the course list.</p><a class="btn" href="/course">Back to course</a></div>`));
-        const session = courseRepo.findByNumber(number);
-        const isFinished = courseRepo.isFinished(me.id, session.id);
-        const finishedBefore = Q('select count(*) n from member_course_progress mcp join course_sessions cs on cs.id=mcp.session_id where mcp.member_id=? and mcp.finished=1 and cs.session_number=?', me.id, number - 1);
+        const session = (await courseRepo.findByNumber(number));
+        const isFinished = (await courseRepo.isFinished(me.id, session.id));
+        const finishedBefore = (await Q('select count(*) n from member_course_progress mcp join course_sessions cs on cs.id=mcp.session_id where mcp.member_id=? and mcp.finished=1 and cs.session_number=?', me.id, number - 1));
         if (number > 1 && finishedBefore.n < 1) return send(res, 403, page('Session locked', `${bar(me, '/course')}<div class="state-card course-locked-state"><span class="t">SESSION ${number} LOCKED</span><h1>Finish Session ${number - 1} first</h1><p>This session will open after you mark Session ${number - 1} as finished.</p><a class="btn" href="/course">Back to course</a></div>`));
         const videoReady = storage.exists(session.video_key);
         const videoPlayer = videoReady ? `<video class="course-video" controls preload="metadata" src="/course/video?session=${number}"></video>` : '<div class="video-placeholder"><span class="video-icon">▶</span><strong>Video coming soon</strong><span>This session video has not been uploaded yet.</span></div>';
@@ -98,7 +98,7 @@ async function handleCourse(ctx) {
         const nextAction = isFinished && number < 22 ? `<a class="btn primary-action next-session-action" href="/course?session=${number + 1}">Next session →</a>` : '';
         return send(res, 200, page(`Session ${number}`, `${bar(me, '/course')}<div class="session-detail"><a class="back-link" href="/course">← All sessions</a><div class="session-heading"><span class="session-chip">Session ${number} of 22</span><progress max="22" value="${number}" aria-label="Position in the course"></progress><h1>${esc(session.title)}</h1><p>${isFinished ? 'You have finished this session. You can rewatch it anytime.' : 'Watch this session, then mark it finished when you are ready.'}</p></div>${videoPlayer}<div class="session-actions"><form method="post" action="/course/finish"><input type="hidden" name="session" value="${number}"><button ${isFinished ? 'disabled' : ''}>${isFinished ? 'Finished ✓' : 'Mark as finished'}</button></form>${downloadAction}</div>${nextAction}${certificateAction}<p class="muted session-note">${isFinished ? 'Nice work! Continue when you are ready.' : `Finish Session ${number} to unlock Session ${number + 1 <= 22 ? number + 1 : number}.`}</p></div>`));
       }
-      const courseRows = courseRepo.listForMember(me.id);
+      const courseRows = (await courseRepo.listForMember(me.id));
       const finishedCount = courseRows.filter(session => session.finished).length;
       const courseSessions = courseRows.map(session => {
         const number = session.session_number;
@@ -118,19 +118,19 @@ async function handleCourse(ctx) {
     if (p === '/admin/course/update' && post) {
       if (!me || me.role !== 'main_admin') return deny(res);
       const number = Number(form.session), title = (form.title || '').trim(), videoKey = (form.video_key || '').trim();
-      const session = Q('select id,title,video_key from course_sessions where session_number=?', number);
+      const session = (await Q('select id,title,video_key from course_sessions where session_number=?', number));
       if (!session || !Number.isInteger(number) || number < 1 || number > 22 || !title || title.length > 160) return send(res, 400, page('Invalid course session', '<div class="state-card error-state"><h1>Invalid course session</h1><p>Provide a valid session and title.</p><a class="btn" href="/admin/course">Back to course editor</a></div>'));
       if (videoKey && !/^[a-zA-Z0-9._-]+$/.test(videoKey)) return send(res, 400, page('Invalid video filename', '<div class="state-card error-state"><h1>Invalid video filename</h1><p>Use only letters, numbers, dots, dashes, and underscores.</p><a class="btn" href="/admin/course">Back to course editor</a></div>'));
       if (videoKey && !storage.exists(videoKey)) return send(res, 400, page('Video not found', '<div class="state-card error-state"><h1>Video file not found</h1><p>Upload the video to the configured course storage before assigning it to a session.</p><a class="btn" href="/admin/course">Back to course editor</a></div>'));
-      R('update course_sessions set title=?,video_key=?,updated_at=current_timestamp where id=?', title, videoKey || null, session.id);
-      log(me.id, 'course_session_updated', `session ${number}; title changed: ${session.title !== title}; video changed: ${(session.video_key || '') !== videoKey}`);
+      (await R('update course_sessions set title=?,video_key=?,updated_at=current_timestamp where id=?', title, videoKey || null, session.id));
+      (await log(me.id, 'course_session_updated', `session ${number}; title changed: ${session.title !== title}; video changed: ${(session.video_key || '') !== videoKey}`));
       return go(res, '/admin/course?msg=saved');
     }
 
     if (p === '/admin/course' && !post) {
       if (!me) return go(res, '/login');
       if (me.role !== 'main_admin') return deny(res);
-      const sessions = A('select session_number,title,video_key,updated_at from course_sessions order by session_number');
+      const sessions = (await A('select session_number,title,video_key,updated_at from course_sessions order by session_number'));
       const msg = u0.searchParams.get('msg') === 'saved' ? '<div class="toast" role="status" aria-live="polite">Course session saved.</div>' : '';
       const editorTabs = tabs('/admin/course', [['/admin', 'Overview'], ['/admin/course', 'Course content'], ['/admin/audit', 'Audit log']]);
       const rows = sessions.map(s => `<form class="course-editor-card" method="post" action="/admin/course/update"><input type="hidden" name="session" value="${s.session_number}"><div class="course-editor-number">${s.session_number}</div><div class="course-editor-fields"><span class="t">SESSION ${s.session_number}</span><label>Title<input name="title" value="${esc(s.title)}" required maxlength="160"></label><label>Video filename<input name="video_key" value="${esc(s.video_key || '')}" placeholder="session-${s.session_number}.mp4" pattern="[A-Za-z0-9._/-]+"><span class="label-help">Assign the uploaded course video key.</span></label><span class="editor-status ${s.video_key ? 'is-ready' : ''}">${s.video_key ? 'Video assigned' : 'No video assigned'}</span><div class="row2 editor-actions"><button>Save session</button><a class="btn pad" href="/course?session=${s.session_number}">Preview</a></div></div></form>`).join('');

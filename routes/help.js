@@ -8,7 +8,7 @@ async function handleHelp(ctx) {
   const { p, post, me, form, u0, req, res, Q, R, send, log, page, esc, csrfField, randomToken, sha, hashPw, overLimit, clientIp, tooMany, sendMail } = ctx;
   const csrf = csrfField(me ? me.csrf_token : '');
   const card = (title, inner) => `<div class="auth-card signin"><h1>${title}</h1>${inner}</div>`;
-  const findReset = token => /^[a-f0-9]{64}$/.test(token) && Q("select r.id,r.user_id from password_resets r join users u on u.id=r.user_id where r.token_hash=? and r.used_at is null and r.expires_at>? and u.status='approved'", sha(token), Date.now());
+  const findReset = async token => /^[a-f0-9]{64}$/.test(token) && (await Q("select r.id,r.user_id from password_resets r join users u on u.id=r.user_id where r.token_hash=? and r.used_at is null and r.expires_at>? and u.status='approved'", sha(token), Date.now()));
   const badLink = () => send(res, 410, page('Link expired', card('Link not valid', '<p>This link has expired or was already used.</p><p class="auth-link"><a href="/forgot">Get a new link</a></p>')));
 
   if (p === '/forgot' && !post) {
@@ -17,14 +17,14 @@ async function handleHelp(ctx) {
   if (p === '/forgot' && post) {
     const email = (form.email || '').trim().toLowerCase();
     if (overLimit('forgot|' + clientIp(req), 20, 3600e3)) return tooMany(res);
-    const user = Q("select id,email from users where email=? and status='approved'", email);
+    const user = (await Q("select id,email from users where email=? and status='approved'", email));
     // Links are built from PUBLIC_URL only: a request header could point them somewhere else.
     const origin = process.env.PUBLIC_URL || (process.env.NODE_ENV === 'production' ? '' : `http://${req.headers.host}`);
     if (user && origin && !overLimit('forgot|' + email, 3, 3600e3)) {
       const token = randomToken();
-      R('delete from password_resets where user_id=? or expires_at<?', user.id, Date.now());
-      R('insert into password_resets(user_id,token_hash,expires_at) values(?,?,?)', user.id, sha(token), Date.now() + RESET_MINUTES * 60000);
-      log(user.id, 'password_reset_requested', '');
+      (await R('delete from password_resets where user_id=? or expires_at<?', user.id, Date.now()));
+      (await R('insert into password_resets(user_id,token_hash,expires_at) values(?,?,?)', user.id, sha(token), Date.now() + RESET_MINUTES * 60000));
+      (await log(user.id, 'password_reset_requested', ''));
       // Not awaited, so the reply takes the same time whether or not the account exists.
       Promise.resolve(sendMail({ to: user.email, subject: 'Set a new password', text: `Open this link to set a new password:\n\n${origin.replace(/\/$/, '')}/reset?token=${token}\n\nIt works once and expires in ${RESET_MINUTES} minutes. If you did not ask for this, ignore this email.` }))
         .then(sent => { if (!sent) console.warn('Password reset email not sent: RESEND_API_KEY is not set.'); })
@@ -34,17 +34,17 @@ async function handleHelp(ctx) {
   }
   if (p === '/reset' && !post) {
     const token = u0.searchParams.get('token') || '';
-    if (!findReset(token)) return badLink();
+    if (!(await findReset(token))) return badLink();
     return send(res, 200, page('New password', card('New password', `<form method="post" action="/reset">${csrf}<input type="hidden" name="token" value="${esc(token)}"><label>New password <span class="label-help">12 or more characters</span><input name="password" type="password" minlength="12" maxlength="200" required autocomplete="new-password"></label><label>Repeat new password<input name="confirm" type="password" minlength="12" maxlength="200" required autocomplete="new-password"></label><button>Save password</button></form>`)));
   }
   if (p === '/reset' && post) {
-    const token = form.token || '', reset = findReset(token), password = form.password || '';
+    const token = form.token || '', reset = (await findReset(token)), password = form.password || '';
     if (!reset) return badLink();
     if (password.length < 12 || password.length > 200 || password !== (form.confirm || '')) return send(res, 400, page('New password', card('Check your password', `<p>Use 12 or more characters and type the same password twice.</p><p class="auth-link"><a href="/reset?token=${esc(token)}">Try again</a></p>`)));
-    R('update users set pw=? where id=?', hashPw(password), reset.user_id);
-    R('update password_resets set used_at=? where user_id=?', Date.now(), reset.user_id);
-    R('delete from sessions where user_id=?', reset.user_id);
-    log(reset.user_id, 'password_reset', 'by email link');
+    (await R('update users set pw=? where id=?', hashPw(password), reset.user_id));
+    (await R('update password_resets set used_at=? where user_id=?', Date.now(), reset.user_id));
+    (await R('delete from sessions where user_id=?', reset.user_id));
+    (await log(reset.user_id, 'password_reset', 'by email link'));
     return send(res, 200, page('Password saved', card('Password saved', '<p>You can now sign in with your new password.</p><p class="auth-link"><a href="/login">Sign in</a></p>')));
   }
   if (p === '/privacy' && !post) {
