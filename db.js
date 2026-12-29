@@ -34,6 +34,8 @@ function openDb(file) {
     create index if not exists attendance_member_idx on attendance(member_id, created_at);
     create index if not exists qr_tokens_service_expiry_idx on qr_tokens(service_id, expires_at);`);
   db.exec('create table if not exists password_resets(id integer primary key, user_id integer not null references users(id), token_hash text not null unique, expires_at integer not null, used_at integer)');
+  db.exec('create table if not exists registration_status_tokens(id integer primary key, user_id integer not null references users(id), token_hash text not null unique, expires_at integer not null, revoked_at integer, created_at text default current_timestamp)');
+  db.exec('create index if not exists registration_status_tokens_user_expiry_idx on registration_status_tokens(user_id, expires_at)');
   db.exec('create index if not exists member_invites_group_idx on member_invites(group_id, expires_at)');
   for (const [name, definition] of [['max_uses', 'integer not null default 1'], ['use_count', 'integer not null default 0']]) {
     if (!db.prepare('pragma table_info(member_invites)').all().some(column => column.name === name)) db.exec(`alter table member_invites add column ${name} ${definition}`);

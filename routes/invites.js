@@ -31,7 +31,11 @@ async function handleInvites(ctx) {
     (await log(userId,'privacy_accepted','draft notice'));
     (await log(userId,'invite_redeemed',`invite ${invite.id} group ${invite.group_id}`));
     (await log(userId,'invite_registration_pending',`invite ${invite.id} group ${invite.group_id}`));
-    return go(res,'/login?msg=requested');
+    // A reusable status link is separate from authentication and is stored only as a hash.
+    const statusToken = randomToken(), statusExpiry = Date.now() + 14 * 24 * 60 * 60 * 1000;
+    (await R('update registration_status_tokens set revoked_at=? where user_id=? and revoked_at is null', Date.now(), userId));
+    (await R('insert into registration_status_tokens(user_id,token_hash,expires_at) values(?,?,?)', userId, sha(statusToken), statusExpiry));
+    return go(res, '/registration-status?token=' + statusToken, { 'Referrer-Policy': 'no-referrer' });
   }
   if (p === '/admin/invites' && !post) {
     if (!me) return go(res,'/login'); if (me.role !== 'group_admin' && me.role !== 'main_admin') return deny(res);

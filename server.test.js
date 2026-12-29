@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const fs = require('fs'), path = require('path');
 const { openDb, seed, createApp } = require('./server');
 const { sha } = require('./auth');
-let srv, base, db;
+let srv, base, db, m1StatusUrl;
 // Set TEST_DATABASE_URL to run the same tests against an empty Postgres database.
 const openTestDb = async (schema = 'portal_test') => {
   if (!process.env.TEST_DATABASE_URL) return openDb(':memory:');
@@ -40,9 +40,38 @@ const uid = async email => (await db.prepare('select id from users where email=?
 test('a new request is pending and cannot log in', async () => {
   const g1 = (await db.prepare("select id from groups where name='Group 1'").get()).id;
   const r = await signup({ body: { name: 'Test Member', email: 'm1@example.local', password: 'member-pass-1234', group: String(g1) } });
-  assert.equal(r.headers.get('location'), '/login?msg=requested');
+  m1StatusUrl = r.headers.get('location');
+  assert.match(m1StatusUrl, /^\/registration-status\?token=[a-f0-9]{64}$/);
   assert.equal((await status('m1@example.local')), 'pending');
+  const statusPage = await call(m1StatusUrl);
+  assert.equal(statusPage.status, 200);
+  assert.match(await statusPage.text(), /Request submitted/);
+  assert.equal(statusPage.headers.get('set-cookie'), null);
+  assert.equal(statusPage.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal((await call('/home')).status, 303);
+  assert.equal((await call(m1StatusUrl)).status, 200);
   assert.equal((await login('m1@example.local', 'member-pass-1234')).r.status, 403);
+});
+
+test('registration status links reject invalid, expired, and rejected requests', async () => {
+  const g3 = (await db.prepare("select id from groups where name='Group 3'").get()).id;
+  const created = await signup({ body: { name: 'Status Test', email: 'status@example.local', password: 'member-pass-1234', group: String(g3) } });
+  const statusUrl = created.headers.get('location');
+  const token = new URL(statusUrl, base).searchParams.get('token');
+  const savedStatusToken = await db.prepare('select token_hash, expires_at from registration_status_tokens where user_id=?').get(await uid('status@example.local'));
+  assert.equal(savedStatusToken.token_hash, sha(token));
+  assert.notEqual(savedStatusToken.token_hash, token);
+  assert.ok(savedStatusToken.expires_at > Date.now() + 13 * 24 * 60 * 60 * 1000);
+  assert.equal((await call('/registration-status')).status, 400);
+  assert.equal((await call('/registration-status?token=' + 'a'.repeat(64))).status, 410);
+  await db.prepare('update registration_status_tokens set expires_at=? where token_hash=?').run(Date.now() - 1, sha(token));
+  assert.equal((await call(statusUrl)).status, 410);
+  const rejected = await signup({ body: { name: 'Rejected Test', email: 'rejected@example.local', password: 'member-pass-1234', group: String(g3) } });
+  await db.prepare("update users set status='rejected' where email='rejected@example.local'").run();
+  const rejectedPage = await call(rejected.headers.get('location'));
+  assert.equal(rejectedPage.status, 200);
+  assert.match(await rejectedPage.text(), /Registration not approved/);
+  assert.equal((await call('/home')).status, 303);
 });
 
 test('an admin cannot approve a member of another group', async () => {
@@ -58,6 +87,11 @@ test('the own-group admin approves, then the member logs in', async () => {
   const r = await call('/admin/decide', { cookie: a1.cookie, body: { id: String((await uid('m1@example.local'))), decision: 'approve' } });
   assert.equal(r.status, 303);
   assert.equal((await status('m1@example.local')), 'approved');
+  const approvedStatus = await call(m1StatusUrl);
+  assert.equal(approvedStatus.status, 200);
+  const approvedText = await approvedStatus.text();
+  assert.match(approvedText, /You’re approved/);
+  assert.match(approvedText, /href="\/login"/);
   const m = await login('m1@example.local', 'member-pass-1234');
   assert.equal(m.r.status, 303);
   const home = await call('/home', { cookie: m.cookie });
@@ -182,7 +216,11 @@ test('news forms are checked', async () => {
 test('a removed member can sign up again, but a pending or approved one cannot', async () => {
   assert.equal((await status('m1@example.local')), 'removed');
   const body = { name: 'Test Member Again', email: 'm1@example.local', password: 'member-pass-1234', group: String((await gid('Group 2'))) };
-  assert.equal((await signup({ body })).headers.get('location'), '/login?msg=requested');
+  const resubmitted = await signup({ body });
+  const newStatusUrl = resubmitted.headers.get('location');
+  assert.match(newStatusUrl, /^\/registration-status\?token=[a-f0-9]{64}$/);
+  assert.equal((await call(m1StatusUrl)).status, 410);
+  assert.equal((await call(newStatusUrl)).status, 200);
   assert.equal((await status('m1@example.local')), 'pending');
   assert.equal((await db.prepare("select group_id g from users where email='m1@example.local'").get()).g, (await gid('Group 2')));
   assert.equal((await signup({ body })).status, 409);
@@ -420,7 +458,9 @@ test('invitations: create, join, and keep outsiders from seeing the organization
   assert.equal((await call('/admin/invites/qr?token=' + token, { cookie: main.cookie })).status, 200);
   assert.equal((await call('/invite?token=' + token)).status, 200);
   const join = email => call('/invite', { body: { token, consent: 'yes', name: 'Leader', email, password: 'leader-pass-123' } });
-  assert.equal((await join('first@example.local')).headers.get('location'), '/login?msg=requested');
+  const joined = await join('first@example.local');
+  assert.match(joined.headers.get('location'), /^\/registration-status\?token=[a-f0-9]{64}$/);
+  assert.equal((await call(joined.headers.get('location'))).status, 200);
   assert.equal((await status('first@example.local')), 'pending');
   assert.equal((await join('second@example.local')).status, 410);
   const second = await call('/admin/invites', { cookie: main.cookie, body: { group_id: String(group), max_uses: '5' } });
