@@ -293,3 +293,46 @@ body,header.brand,.nav,.tabs,.card,.item,.auth-card,.state-card,.feature-card,.a
 :root{color-scheme:dark}
 [data-theme=light]{color-scheme:light}
 @media(prefers-reduced-motion:reduce){.theme-toggle.is-changing .theme-icon{animation:none}.theme-toggle,.nav a,.tabs a,.btn{transition:none}}
+
+/* Mobile UX refinement: hover tooltips are desktop-only. On touch devices,
+   navigation labels remain visible and descriptions must not float off-screen. */
+@media (hover: none), (pointer: coarse) {
+  .nav a[data-tooltip]::after,
+  .tabs a[data-tooltip]::after,
+  .tabs strong[data-tooltip]::after,
+  .theme-toggle[data-tooltip]::after,
+  .password-toggle[data-tooltip]::after {
+    content: none !important;
+    display: none !important;
+  }
+  .nav a:focus-visible,
+  .tabs a:focus-visible,
+  .tabs strong:focus-visible,
+  .theme-toggle:focus-visible,
+  .password-toggle:focus-visible {
+    outline-offset: 2px;
+  }
+}
+
+/* Keep the loading dialog comfortable on narrow phones and above safe areas. */
+@media (max-width: 600px) {
+  .page-loading {
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+  }
+  .loading-card {
+    box-sizing: border-box;
+    width: min(100%, 340px);
+    min-width: 0;
+    max-width: 340px;
+    padding: 22px 20px;
+    gap: 10px;
+  }
+  .loading-card span {
+    font-size: 18px;
+  }
+  .loading-card small {
+    max-width: 100%;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+}
