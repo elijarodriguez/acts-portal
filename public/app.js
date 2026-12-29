@@ -8,6 +8,61 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // Viewport-aware tooltips: keep descriptions fully visible near either screen edge.
+  const portalTooltip = document.createElement('div');
+  portalTooltip.className = 'portal-tooltip';
+  portalTooltip.id = 'portal-context-tooltip';
+  portalTooltip.setAttribute('role', 'tooltip');
+  portalTooltip.hidden = true;
+  document.body.append(portalTooltip);
+  let tooltipTarget = null;
+  let tooltipFrame = 0;
+  const hidePortalTooltip = () => {
+    tooltipTarget?.removeAttribute('aria-describedby');
+    tooltipTarget = null;
+    portalTooltip.hidden = true;
+  };
+  const positionPortalTooltip = () => {
+    if (!tooltipTarget || portalTooltip.hidden) return;
+    const rect = tooltipTarget.getBoundingClientRect();
+    const margin = 12;
+    const gap = 9;
+    const tipRect = portalTooltip.getBoundingClientRect();
+    const maxLeft = Math.max(margin, window.innerWidth - tipRect.width - margin);
+    const left = Math.min(maxLeft, Math.max(margin, rect.left + rect.width / 2 - tipRect.width / 2));
+    const above = rect.top - tipRect.height - gap;
+    const top = above >= margin ? above : Math.min(window.innerHeight - tipRect.height - margin, rect.bottom + gap);
+    portalTooltip.style.left = `${left}px`;
+    portalTooltip.style.top = `${Math.max(margin, top)}px`;
+  };
+  const showPortalTooltip = target => {
+    const message = target?.dataset.tooltip?.trim();
+    if (!message || window.matchMedia('(hover: none), (pointer: coarse)').matches) return;
+    hidePortalTooltip();
+    tooltipTarget = target;
+    portalTooltip.textContent = message;
+    portalTooltip.hidden = false;
+    target.setAttribute('aria-describedby', portalTooltip.id);
+    cancelAnimationFrame(tooltipFrame);
+    tooltipFrame = requestAnimationFrame(positionPortalTooltip);
+  };
+  document.addEventListener('mouseover', event => {
+    const target = event.target.closest('[data-tooltip]');
+    if (target && !target.contains(event.relatedTarget)) showPortalTooltip(target);
+  });
+  document.addEventListener('mouseout', event => {
+    if (tooltipTarget && event.target.closest('[data-tooltip]') === tooltipTarget && !tooltipTarget.contains(event.relatedTarget)) hidePortalTooltip();
+  });
+  document.addEventListener('focusin', event => {
+    const target = event.target.closest('[data-tooltip]');
+    if (target) showPortalTooltip(target);
+  });
+  document.addEventListener('focusout', event => {
+    if (tooltipTarget && event.target === tooltipTarget) hidePortalTooltip();
+  });
+  window.addEventListener('resize', positionPortalTooltip, { passive: true });
+  window.addEventListener('scroll', positionPortalTooltip, { passive: true, capture: true });
+
   const inviteLink = document.querySelector('[data-invite-link]');
   const inviteStatus = document.querySelector('[data-invite-status]');
   const copyInvite = document.querySelector('[data-copy-invite]');
