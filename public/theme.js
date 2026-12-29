@@ -12,7 +12,8 @@
     button.className = 'theme-toggle';
     const label = () => {
       const light = root.dataset.theme === 'light';
-      button.textContent = light ? '☾ Dark' : '☀ Light';
+      button.textContent = light ? '☾' : '☀';
+      button.title = light ? 'Dark mode' : 'Light mode';
       button.setAttribute('aria-label', light ? 'Switch to dark mode' : 'Switch to light mode');
     };
     button.addEventListener('click', () => {
@@ -21,8 +22,8 @@
       label();
     });
     label();
-    const bar = document.querySelector('.bar');
-    if (bar) bar.insertBefore(button, bar.querySelector('form'));
+    const header = document.querySelector('header.brand');
+    if (header) header.append(button);
     else { button.classList.add('floating'); document.body.append(button); }
   });
 })();

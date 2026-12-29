@@ -15,8 +15,8 @@ function createCourseRepository(db) {
     finishedCountBefore(memberId, sessionNumber) {
       return get('select count(*) n from member_course_progress mcp join course_sessions cs on cs.id=mcp.session_id where mcp.member_id=? and mcp.finished=1 and cs.session_number<?', memberId, sessionNumber).n;
     },
-    isFinished(memberId, sessionId) {
-      const row = get('select finished from member_course_progress where member_id=? and session_id=?', memberId, sessionId);
+    async isFinished(memberId, sessionId) {
+      const row = await get('select finished from member_course_progress where member_id=? and session_id=?', memberId, sessionId);
       return Boolean(row && row.finished);
     },
     markFinished(memberId, sessionId) {
