@@ -275,14 +275,6 @@ header.brand>div{min-width:0}.next-session-action{margin:0;min-height:52px;displ
 [data-theme=light] .theme-toggle.floating{background:#FFFFFF}
 @keyframes theme-icon-pop{0%{opacity:.55;transform:rotate(-35deg) scale(.72)}65%{opacity:1;transform:rotate(12deg) scale(1.12)}100%{transform:rotate(0) scale(1)}}
 
-/* Short contextual tooltips. They appear on mouse hover and keyboard focus, not as a mobile-only dependency. */
-.nav a[data-tooltip],.tabs a[data-tooltip],.tabs strong[data-tooltip],.theme-toggle[data-tooltip],.password-toggle[data-tooltip]{position:relative}
-.nav a[data-tooltip]::after,.tabs a[data-tooltip]::after,.tabs strong[data-tooltip]::after,.theme-toggle[data-tooltip]::after,.password-toggle[data-tooltip]::after{content:attr(data-tooltip);position:absolute;left:50%;bottom:calc(100% + 10px);z-index:60;width:max-content;max-width:min(240px,calc(100vw - 28px));padding:8px 10px;border:1px solid #6B6244;border-radius:8px;background:#07101D;color:#F2EEE3;font-size:12px;font-weight:600;line-height:1.35;text-align:center;white-space:normal;box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,4px);transition:opacity .14s ease,transform .14s ease,visibility .14s ease}
-.nav a[data-tooltip]:hover::after,.nav a[data-tooltip]:focus-visible::after,.tabs a[data-tooltip]:hover::after,.tabs a[data-tooltip]:focus-visible::after,.tabs strong[data-tooltip]:focus-visible::after,.theme-toggle[data-tooltip]:hover::after,.theme-toggle[data-tooltip]:focus-visible::after,.password-toggle[data-tooltip]:hover::after,.password-toggle[data-tooltip]:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
-.theme-toggle[data-tooltip]::after{left:auto;right:0;transform:translateY(4px);text-align:left}
-.theme-toggle[data-tooltip]:hover::after,.theme-toggle[data-tooltip]:focus-visible::after{transform:translateY(0)}
-[data-theme=light] .nav a[data-tooltip]::after,[data-theme=light] .tabs a[data-tooltip]::after,[data-theme=light] .tabs strong[data-tooltip]::after,[data-theme=light] .theme-toggle[data-tooltip]::after,[data-theme=light] .password-toggle[data-tooltip]::after{background:#14213A;border-color:#8A8F99;color:#FFFFFF}
-
 /* Consistent press feedback on touch screens; navigation labels stay visible without hover. */
 .nav a,.tabs a,.btn,.password-toggle{transition:background-color .16s ease,color .16s ease,border-color .16s ease,transform .16s ease}
 .nav a:active,.tabs a:active,.btn:active{transform:scale(.97)}
@@ -293,26 +285,6 @@ body,header.brand,.nav,.tabs,.card,.item,.auth-card,.state-card,.feature-card,.a
 :root{color-scheme:dark}
 [data-theme=light]{color-scheme:light}
 @media(prefers-reduced-motion:reduce){.theme-toggle.is-changing .theme-icon{animation:none}.theme-toggle,.nav a,.tabs a,.btn{transition:none}}
-
-/* Mobile UX refinement: hover tooltips are desktop-only. On touch devices,
-   navigation labels remain visible and descriptions must not float off-screen. */
-@media (hover: none), (pointer: coarse) {
-  .nav a[data-tooltip]::after,
-  .tabs a[data-tooltip]::after,
-  .tabs strong[data-tooltip]::after,
-  .theme-toggle[data-tooltip]::after,
-  .password-toggle[data-tooltip]::after {
-    content: none !important;
-    display: none !important;
-  }
-  .nav a:focus-visible,
-  .tabs a:focus-visible,
-  .tabs strong:focus-visible,
-  .theme-toggle:focus-visible,
-  .password-toggle:focus-visible {
-    outline-offset: 2px;
-  }
-}
 
 /* Keep the loading dialog comfortable on narrow phones and above safe areas. */
 @media (max-width: 600px) {
@@ -382,3 +354,41 @@ body,header.brand,.nav,.tabs,.card,.item,.auth-card,.state-card,.feature-card,.a
 }
 @media(max-width:340px){.news-event{gap:9px;padding:10px}.news-event .date-tile{flex-basis:46px;width:46px;height:54px}.news-card-content h3{font-size:17px}}
 [data-theme=light] .news-count{background:#F0EAD8;color:#25364D}
+
+/* Shared, consistently sized interface icons used across member and admin screens. */
+.ui-icon{display:inline-block!important;width:16px!important;height:16px!important;min-width:16px!important;max-width:16px!important;min-height:16px!important;max-height:16px!important;flex:0 0 16px!important;vertical-align:-3px;color:#D3BA68;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.meta-list{display:flex;flex-direction:column;gap:7px;margin:8px 0;color:#C5D0DF;font-size:14px;line-height:1.45;min-width:0}
+.meta-row{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:start;gap:9px;min-width:0}
+.meta-row>span{min-width:0;overflow-wrap:anywhere}
+.meta-row .ui-icon{margin-top:2px}
+.field-icon{display:inline-flex;align-items:center;gap:7px;margin-bottom:5px;color:inherit;font-size:12px;font-weight:700}
+.field-icon .ui-icon{width:14px!important;height:14px!important;min-width:14px!important;max-width:14px!important;min-height:14px!important;max-height:14px!important;flex-basis:14px!important}
+.metadata-line{display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap}
+.metadata-line .ui-icon{width:14px!important;height:14px!important;min-width:14px!important;max-width:14px!important;min-height:14px!important;max-height:14px!important;flex-basis:14px!important}
+.home-update-label{display:inline-flex;align-items:center;gap:7px}
+.home-update-label .ui-icon{width:15px!important;height:15px!important;min-width:15px!important;max-width:15px!important;min-height:15px!important;max-height:15px!important;flex-basis:15px!important}
+.section-icon{width:19px!important;height:19px!important;min-width:19px!important;max-width:19px!important;min-height:19px!important;max-height:19px!important;flex-basis:19px!important;margin-right:8px;vertical-align:-3px}
+.icon-heading{display:flex;align-items:center;gap:8px}
+.service-card-content{display:flex;flex:1 1 auto;flex-direction:column;gap:5px;min-width:0}
+.service-card-content .meta-list{margin:3px 0 5px}
+[data-theme=light] .meta-list{color:#34445B}
+[data-theme=light] .meta-row .ui-icon,[data-theme=light] .field-icon .ui-icon,[data-theme=light] .metadata-line .ui-icon{color:#806317}
+@media(max-width:600px){.meta-list{font-size:13px;gap:6px}.meta-row{gap:8px}}
+
+/* Unified contextual help. A single fixed bubble is positioned by app.js so it
+   stays inside the viewport even for controls near the left/right screen edges. */
+.app-tooltip{position:fixed;z-index:1000;box-sizing:border-box;width:min(280px,calc(100vw - 24px));padding:10px 12px;border:1px solid #D3BA68;border-radius:10px;background:#07101D;color:#F2EEE3;font-size:13px;font-weight:600;line-height:1.45;text-align:left;white-space:normal;overflow-wrap:anywhere;box-shadow:0 10px 28px rgba(0,0,0,.38);opacity:0;visibility:hidden;pointer-events:none;transform:translateY(4px);transition:opacity .14s ease,transform .14s ease,visibility .14s ease}
+.app-tooltip.is-visible{opacity:1;visibility:visible;transform:translateY(0)}
+[data-theme=light] .app-tooltip{background:#14213A;color:#FFFFFF;border-color:#A8861F}
+.nav a,.tabs a,.tabs strong,button[data-tooltip],a.btn[data-tooltip]{position:relative}
+.tooltip-help-trigger{display:none}
+.action-icon{display:inline-block!important;width:16px!important;height:16px!important;min-width:16px!important;max-width:16px!important;min-height:16px!important;max-height:16px!important;margin-right:7px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.nav a svg,.tabs a svg,.tabs strong svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media(hover:none),(pointer:coarse){
+  .tooltip-help-trigger{position:absolute;top:2px;right:3px;z-index:3;width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;border:1px solid currentColor;border-radius:50%;background:#12233A;color:#D3BA68;font-size:11px;font-weight:800;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.24);cursor:pointer}
+  [data-theme=light] .tooltip-help-trigger{background:#FFFFFF;color:#6E5200}
+  .nav a .tooltip-help-trigger{top:3px;right:4px;width:15px;height:15px;font-size:10px}
+  .tabs a .tooltip-help-trigger,.tabs strong .tooltip-help-trigger{top:2px;right:2px}
+  .nav a{padding-right:18px;padding-left:18px}
+}
+@media(prefers-reduced-motion:reduce){.app-tooltip{transition:none}}

@@ -1,68 +1,6 @@
 'use strict';
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Give icon-only controls a consistent descriptive tooltip. Visible text labels remain the primary cue.
-  document.querySelectorAll('button[aria-label], a[aria-label]').forEach(control => {
-    if (!control.textContent.trim() && !control.dataset.tooltip) {
-      control.dataset.tooltip = control.getAttribute('aria-label');
-    }
-  });
-
-  // Viewport-aware tooltips: keep descriptions fully visible near either screen edge.
-  const portalTooltip = document.createElement('div');
-  portalTooltip.className = 'portal-tooltip';
-  portalTooltip.id = 'portal-context-tooltip';
-  portalTooltip.setAttribute('role', 'tooltip');
-  portalTooltip.hidden = true;
-  document.body.append(portalTooltip);
-  let tooltipTarget = null;
-  let tooltipFrame = 0;
-  const hidePortalTooltip = () => {
-    tooltipTarget?.removeAttribute('aria-describedby');
-    tooltipTarget = null;
-    portalTooltip.hidden = true;
-  };
-  const positionPortalTooltip = () => {
-    if (!tooltipTarget || portalTooltip.hidden) return;
-    const rect = tooltipTarget.getBoundingClientRect();
-    const margin = 12;
-    const gap = 9;
-    const tipRect = portalTooltip.getBoundingClientRect();
-    const maxLeft = Math.max(margin, window.innerWidth - tipRect.width - margin);
-    const left = Math.min(maxLeft, Math.max(margin, rect.left + rect.width / 2 - tipRect.width / 2));
-    const above = rect.top - tipRect.height - gap;
-    const top = above >= margin ? above : Math.min(window.innerHeight - tipRect.height - margin, rect.bottom + gap);
-    portalTooltip.style.left = `${left}px`;
-    portalTooltip.style.top = `${Math.max(margin, top)}px`;
-  };
-  const showPortalTooltip = target => {
-    const message = target?.dataset.tooltip?.trim();
-    if (!message || window.matchMedia('(hover: none), (pointer: coarse)').matches) return;
-    hidePortalTooltip();
-    tooltipTarget = target;
-    portalTooltip.textContent = message;
-    portalTooltip.hidden = false;
-    target.setAttribute('aria-describedby', portalTooltip.id);
-    cancelAnimationFrame(tooltipFrame);
-    tooltipFrame = requestAnimationFrame(positionPortalTooltip);
-  };
-  document.addEventListener('mouseover', event => {
-    const target = event.target.closest('[data-tooltip]');
-    if (target && !target.contains(event.relatedTarget)) showPortalTooltip(target);
-  });
-  document.addEventListener('mouseout', event => {
-    if (tooltipTarget && event.target.closest('[data-tooltip]') === tooltipTarget && !tooltipTarget.contains(event.relatedTarget)) hidePortalTooltip();
-  });
-  document.addEventListener('focusin', event => {
-    const target = event.target.closest('[data-tooltip]');
-    if (target) showPortalTooltip(target);
-  });
-  document.addEventListener('focusout', event => {
-    if (tooltipTarget && event.target === tooltipTarget) hidePortalTooltip();
-  });
-  window.addEventListener('resize', positionPortalTooltip, { passive: true });
-  window.addEventListener('scroll', positionPortalTooltip, { passive: true, capture: true });
-
   const inviteLink = document.querySelector('[data-invite-link]');
   const inviteStatus = document.querySelector('[data-invite-status]');
   const copyInvite = document.querySelector('[data-copy-invite]');
@@ -89,14 +27,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const eyeClosed = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18"></path><path d="M10.6 6.2A10.7 10.7 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3.1 3.6M6.2 6.3C3.8 8 2.5 12 2.5 12s3.5 6 9.5 6a10 10 0 0 0 3-.5"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>';
     toggle.innerHTML = eyeOpen;
     toggle.title = 'Show password';
+    toggle.dataset.tooltip = 'Show the password you entered so you can check it before submitting.';
     toggle.setAttribute('aria-label', 'Show password');
-    toggle.dataset.tooltip = 'Show password';
     toggle.addEventListener('click', () => {
       const visible = input.type === 'text';
       input.type = visible ? 'password' : 'text';
       toggle.setAttribute('aria-label', visible ? 'Show password' : 'Hide password');
-      toggle.dataset.tooltip = visible ? 'Show password' : 'Hide password';
       toggle.title = visible ? 'Show password' : 'Hide password';
+      toggle.dataset.tooltip = visible ? 'Show the password you entered so you can check it before submitting.' : 'Hide your password characters for privacy.';
       toggle.innerHTML = visible ? eyeOpen : eyeClosed;
       toggle.classList.toggle('visible', !visible);
     });
@@ -237,3 +175,195 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   document.addEventListener('submit', event => { if (!event.defaultPrevented) show(); });
 })();
+
+
+// Contextual help: hover/focus on desktop, a dedicated help affordance on touch.
+document.addEventListener('DOMContentLoaded', () => {
+  const helpByLabel = {
+    'create': 'Create this item and save it to your group.',
+    'create invitation link': 'Create a private invitation link for a new member.',
+    'create account': 'Submit your registration to request membership.',
+    'sign in': 'Sign in securely to your member account.',
+    'approve': 'Approve this member request for your group.',
+    'reject': 'Reject this member request.',
+    'remove member': 'Remove this member from your group.',
+    'remove admin': 'Remove this administrator role.',
+    'promote to group admin': 'Give this approved member group administrator permissions.',
+    'post': 'Publish this announcement for your group.',
+    'send link': 'Send the invitation or reset link.',
+    'save session': 'Save the course session changes.',
+    'save password': 'Update your account password.',
+    'change password': 'Open the password change form.',
+    'confirm check in': 'Confirm your attendance for this service.',
+    'finish to download': 'Complete this step and download the available course material.',
+    'mark as finished': 'Record this course session as completed.',
+    'filter': 'Apply the selected filters to the list.',
+    'share': 'Share this item using an app on your device.',
+    'save': 'Save your changes.',
+    'update': 'Save the updated information.',
+    'edit': 'Open this item so you can make changes.',
+    'delete': 'Permanently remove this item. You may not be able to undo this.',
+    'view': 'Open the details for this item.',
+    'generate code': 'Create a check-in QR code for this service.',
+    'mark present': 'Record this member as present for the selected service.',
+    'mark absent': 'Record this member as absent for the selected service.',
+    'log out': 'Sign out of your account.',
+    'continue': 'Continue to the next step.',
+    'submit': 'Send this form for processing.',
+    'cancel': 'Discard this action and return without saving.',
+    'back': 'Return to the previous page.',
+    'read more': 'Open the full announcement.',
+    'read all updates': 'View all announcements for your group.',
+    'see all group updates': 'Open the complete list of group announcements.',
+    'copy link': 'Copy this link so you can share it.',
+    'share link': 'Share this link using an app on your device.',
+    'save image': 'Download this QR code image to your device.',
+    'check in': 'Open attendance check-in for your group.',
+    'review your course': 'Review the course sessions you have completed.'
+  };
+
+  const actionIcons = {
+    'create': '<path d="M12 5v14M5 12h14"></path>',
+    'create invitation link': '<path d="M12 5v14M5 12h14"></path>',
+    'create account': '<path d="M12 5v14M5 12h14"></path>',
+    'save': '<path d="m5 12 4 4L19 6"></path>',
+    'save session': '<path d="m5 12 4 4L19 6"></path>',
+    'save password': '<path d="m5 12 4 4L19 6"></path>',
+    'update': '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path>',
+    'edit': '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path>',
+    'delete': '<path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"></path>',
+    'remove member': '<path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6"></path>',
+    'remove admin': '<path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6"></path>',
+    'view': '<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle>',
+    'generate code': '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2z"></path>',
+    'mark present': '<path d="m5 12 4 4L19 6"></path>',
+    'mark as finished': '<path d="m5 12 4 4L19 6"></path>',
+    'approve': '<path d="m5 12 4 4L19 6"></path>',
+    'confirm check in': '<path d="m5 12 4 4L19 6"></path>',
+    'mark absent': '<path d="m6 6 12 12M18 6 6 18"></path>',
+    'reject': '<path d="m6 6 12 12M18 6 6 18"></path>',
+    'log out': '<path d="M10 17l5-5-5-5M15 12H3M21 3v18"></path>',
+    'sign in': '<path d="M10 17l5-5-5-5M15 12H3M21 3v18"></path>',
+    'continue': '<path d="M5 12h14m-6-6 6 6-6 6"></path>',
+    'submit': '<path d="m22 2-7 20-4-9-9-4Z M22 2 11 13"></path>',
+    'post': '<path d="m22 2-7 20-4-9-9-4Z M22 2 11 13"></path>',
+    'send link': '<path d="m22 2-7 20-4-9-9-4Z M22 2 11 13"></path>',
+    'share': '<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4"></path>',
+    'cancel': '<path d="m6 6 12 12M18 6 6 18"></path>',
+    'back': '<path d="m15 18-6-6 6-6M9 12h12"></path>',
+    'read more': '<path d="M5 12h14m-6-6 6 6-6 6"></path>',
+    'read all updates': '<path d="M5 12h14m-6-6 6 6-6 6"></path>',
+    'see all group updates': '<path d="M5 12h14m-6-6 6 6-6 6"></path>',
+    'filter': '<path d="M4 6h16M7 12h10m-7 6h4"></path>'
+  };
+
+  document.querySelectorAll('button, a.btn, .tabs a, .tabs strong').forEach(el => {
+    const label = (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!el.dataset.tooltip && helpByLabel[label]) el.dataset.tooltip = helpByLabel[label];
+    if (actionIcons[label] && !el.querySelector('svg')) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('class', 'action-icon');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.innerHTML = actionIcons[label];
+      el.insertBefore(svg, el.firstChild);
+    }
+  });
+
+  const tooltipTargets = [...document.querySelectorAll('[data-tooltip]')];
+
+  const targets = [...new Set([...tooltipTargets, ...document.querySelectorAll('[data-tooltip]')])];
+  if (!targets.length) return;
+
+  const bubble = document.createElement('div');
+  bubble.className = 'app-tooltip';
+  bubble.id = 'app-context-tooltip';
+  bubble.setAttribute('role', 'tooltip');
+  bubble.hidden = true;
+  document.body.append(bubble);
+
+  let activeTarget = null;
+  let hideTimer = 0;
+  const touchMode = window.matchMedia('(hover: none), (pointer: coarse)').matches;
+
+  const place = target => {
+    const rect = target.getBoundingClientRect();
+    const margin = 12;
+    const width = Math.min(280, window.innerWidth - margin * 2);
+    bubble.style.width = `${width}px`;
+    bubble.style.maxWidth = `calc(100vw - ${margin * 2}px)`;
+    bubble.hidden = false;
+    bubble.classList.add('is-visible');
+    const box = bubble.getBoundingClientRect();
+    const centered = rect.left + rect.width / 2 - box.width / 2;
+    const left = Math.max(margin, Math.min(centered, window.innerWidth - box.width - margin));
+    const roomAbove = rect.top;
+    const roomBelow = window.innerHeight - rect.bottom;
+    const placeAbove = roomAbove >= box.height + 12 || roomAbove > roomBelow;
+    const top = placeAbove
+      ? Math.max(margin, rect.top - box.height - 10)
+      : Math.min(window.innerHeight - box.height - margin, rect.bottom + 10);
+    bubble.style.left = `${left}px`;
+    bubble.style.top = `${top}px`;
+    bubble.dataset.placement = placeAbove ? 'top' : 'bottom';
+  };
+
+  const show = target => {
+    const message = target?.dataset.tooltip?.trim();
+    if (!message) return;
+    clearTimeout(hideTimer);
+    activeTarget = target;
+    bubble.textContent = message;
+    target.setAttribute('aria-describedby', bubble.id);
+    place(target);
+  };
+
+  const hide = (immediate = false) => {
+    clearTimeout(hideTimer);
+    const close = () => {
+      bubble.classList.remove('is-visible');
+      bubble.hidden = true;
+      if (activeTarget?.getAttribute('aria-describedby') === bubble.id) activeTarget.removeAttribute('aria-describedby');
+      activeTarget = null;
+    };
+    if (immediate) close(); else hideTimer = window.setTimeout(close, 140);
+  };
+
+  targets.forEach(target => {
+    target.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') show(target); });
+    target.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') hide(); });
+    target.addEventListener('focus', () => show(target));
+    target.addEventListener('blur', () => hide());
+
+    if (touchMode) {
+      const trigger = document.createElement('span');
+      trigger.className = 'tooltip-help-trigger';
+      trigger.setAttribute('role', 'button');
+      trigger.setAttribute('tabindex', '0');
+      trigger.setAttribute('aria-label', `Help: ${target.dataset.tooltip}`);
+      trigger.textContent = '?';
+      trigger.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (activeTarget === target && !bubble.hidden) hide(true);
+        else show(target);
+      });
+      trigger.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          event.stopPropagation();
+          if (activeTarget === target && !bubble.hidden) hide(true);
+          else show(target);
+        }
+      });
+      target.append(trigger);
+    }
+  });
+
+  document.addEventListener('pointerdown', event => {
+    if (!bubble.hidden && !event.target.closest('.tooltip-help-trigger') && !event.target.closest('[data-tooltip]')) hide(true);
+  });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') hide(true); });
+  window.addEventListener('resize', () => { if (activeTarget) place(activeTarget); });
+  window.addEventListener('scroll', () => { if (activeTarget) place(activeTarget); }, true);
+});
