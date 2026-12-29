@@ -346,3 +346,89 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('scroll', () => { if (activeTarget) place(activeTarget); }, true);
 
 });
+
+// Member QR scanner: uses the browser's native BarcodeDetector where available.
+document.addEventListener('DOMContentLoaded', () => {
+  const startButton = document.querySelector('[data-qr-start]');
+  const stopButton = document.querySelector('[data-qr-stop]');
+  const frame = document.querySelector('[data-qr-scanner]');
+  const video = document.querySelector('[data-qr-video]');
+  const status = document.querySelector('[data-qr-status]');
+  const fileInput = document.querySelector('[data-qr-file]');
+  if (!startButton || !frame || !video || !status) return;
+
+  let stream = null;
+  let detector = null;
+  let scanning = false;
+  let animationFrame = 0;
+  const setStatus = message => { status.textContent = message; };
+  const stop = () => {
+    scanning = false;
+    cancelAnimationFrame(animationFrame);
+    if (stream) stream.getTracks().forEach(track => track.stop());
+    stream = null;
+    video.srcObject = null;
+    frame.hidden = true;
+    startButton.hidden = false;
+    if (stopButton) stopButton.hidden = true;
+  };
+  const openCode = raw => {
+    let url;
+    try { url = new URL(raw); } catch { setStatus('That QR code is not a valid attendance link.'); return; }
+    if (url.origin !== location.origin || url.pathname !== '/check-in' || !/^\\d+$/.test(url.searchParams.get('service') || '') || !/^[a-f0-9]{64}$/.test(url.searchParams.get('token') || '')) {
+      setStatus('This is not a valid A.C.T.S. attendance QR code. Please scan the code displayed by your group admin.');
+      return;
+    }
+    stop();
+    location.assign(url.href);
+  };
+  const scanFrame = async () => {
+    if (!scanning || !detector || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) { if (scanning) animationFrame = requestAnimationFrame(scanFrame); return; }
+    try {
+      const results = await detector.detect(video);
+      if (results.length) { openCode(results[0].rawValue); return; }
+    } catch { /* Camera frames can occasionally be unavailable while autofocus adjusts. */ }
+    if (scanning) animationFrame = requestAnimationFrame(scanFrame);
+  };
+  startButton.addEventListener('click', async () => {
+    if (!('BarcodeDetector' in window)) {
+      setStatus('Live QR scanning is not supported by this browser. Use your phone camera app to scan the displayed code and open its link.');
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setStatus('Camera access is unavailable. Open this page in Chrome over HTTPS or use your phone camera app instead.');
+      return;
+    }
+    try {
+      detector = new BarcodeDetector({ formats: ['qr_code'] });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' } } });
+      video.srcObject = stream;
+      frame.hidden = false;
+      startButton.hidden = true;
+      if (stopButton) stopButton.hidden = false;
+      await video.play();
+      scanning = true;
+      setStatus('Point your camera at the QR code. Hold your phone steady.');
+      scanFrame();
+    } catch (error) {
+      stop();
+      setStatus(error.name === 'NotAllowedError' ? 'Camera permission was denied. Allow camera access in your browser settings, or use your phone camera app.' : 'Could not open the camera. Check that no other app is using it, then try again.');
+    }
+  });
+  stopButton?.addEventListener('click', () => { stop(); setStatus('Camera stopped. You can open it again whenever you are ready.'); });
+  fileInput?.addEventListener('change', async () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    if (!('BarcodeDetector' in window)) { setStatus('Image-based scanning is not supported here. Use your phone camera app to scan the QR code.'); return; }
+    try {
+      const image = await createImageBitmap(file);
+      const imageDetector = new BarcodeDetector({ formats: ['qr_code'] });
+      const results = await imageDetector.detect(image);
+      image.close();
+      if (results.length) openCode(results[0].rawValue);
+      else setStatus('No QR code was found in that image. Try a clearer photo of the displayed code.');
+    } catch { setStatus('Could not read that image. Try scanning with your camera instead.'); }
+    fileInput.value = '';
+  });
+  window.addEventListener('pagehide', stop);
+});

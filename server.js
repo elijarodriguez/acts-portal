@@ -148,7 +148,7 @@ function createApp(db, { sendMail = mailer.sendMail } = {}) {
         if (await handle(ctx) !== false) return;
       }
 
-      if (p === '/check-in' || p === '/admin/attendance' || p === '/admin/attendance/update' || p === '/admin/services/add' || p === '/admin/services/qr') {
+      if (p === '/check-in' || p === '/admin/attendance' || p === '/admin/attendance/update' || p === '/admin/services/add' || p === '/admin/services/qr' || p === '/admin/services/complete') {
         if (await handleAttendance({ p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, tabs, post1, esc, csrfField, sha, randomToken, QRCode, when, longDate, clock, stamp, today }) || res.writableEnded) return;
       }
       if (p === '/about') {
