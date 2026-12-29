@@ -474,3 +474,13 @@ test('each admin role gets the same menu on every page', async () => {
   const group = await login('admin1@example.local');
   for (const path of ['/admin', '/admin/invites', '/admin/attendance', '/admin/news', '/admin/schedule', '/admin/members']) assert.equal(await menu(path, group.cookie), 'Requests,Invitations,Attendance,Announcements,Schedule,Members', path);
 });
+
+test('a finished session offers the next one', async () => {
+  const group = (await db.prepare("select id from groups where name='Group 1'").get()).id;
+  await db.prepare("insert into users(name,email,pw,group_id,role,status) values('Next Person','next@example.local',?,?,'member','approved')").run(require('./auth').hashPw('member-pass-1234'), group);
+  const member = await login('next@example.local', 'member-pass-1234');
+  await call('/course/finish', { cookie: member.cookie, body: { session: '1' } });
+  const html = await (await call('/course?session=1', { cookie: member.cookie })).text();
+  assert.match(html, /href="\/course\?session=2">Next session/);
+  assert.match(html, /<button disabled>Finished/);
+});

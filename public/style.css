@@ -257,3 +257,5 @@ body:has(.tabs) .card,body:has(.tabs) main>.item{border-color:#2C3D57;border-rad
 [data-theme=light] .theme-toggle.floating{background:#FFFFFF}
 [data-theme=light] .bs{color:#6E5200}[data-theme=light] .overview-stat,[data-theme=light] .feature-card,[data-theme=light] .card,[data-theme=light] .item{box-shadow:0 1px 3px rgba(20,33,58,.08)}
 [data-theme=light] .ring-bg{stroke:#E6E1D3}[data-theme=light] .ring-fill{stroke:#A8861F}
+.theme-toggle{width:44px;height:44px;flex:none;padding:0;margin:0 0 0 auto;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center}.theme-toggle.floating{top:12px;right:12px;bottom:auto}
+header.brand>div{min-width:0}.next-session-action{margin:0;min-height:52px;display:flex;align-items:center;justify-content:center}
