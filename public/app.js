@@ -270,9 +270,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  const tooltipTargets = [...document.querySelectorAll('[data-tooltip]')];
-
-  const targets = [...new Set([...tooltipTargets, ...document.querySelectorAll('[data-tooltip]')])];
+  // Desktop-only contextual help: descriptions appear on mouse hover.
+  // Touch devices intentionally do not receive extra help buttons or click popovers.
+  const targets = [...document.querySelectorAll('[data-tooltip]')];
   if (!targets.length) return;
 
   const bubble = document.createElement('div');
@@ -284,22 +284,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let activeTarget = null;
   let hideTimer = 0;
-  const touchMode = window.matchMedia('(hover: none), (pointer: coarse)').matches;
 
   const place = target => {
+    if (!target || bubble.hidden) return;
     const rect = target.getBoundingClientRect();
     const margin = 12;
-    const width = Math.min(280, window.innerWidth - margin * 2);
+    const width = Math.max(180, Math.min(280, window.innerWidth - margin * 2));
     bubble.style.width = `${width}px`;
     bubble.style.maxWidth = `calc(100vw - ${margin * 2}px)`;
-    bubble.hidden = false;
-    bubble.classList.add('is-visible');
     const box = bubble.getBoundingClientRect();
     const centered = rect.left + rect.width / 2 - box.width / 2;
     const left = Math.max(margin, Math.min(centered, window.innerWidth - box.width - margin));
-    const roomAbove = rect.top;
-    const roomBelow = window.innerHeight - rect.bottom;
-    const placeAbove = roomAbove >= box.height + 12 || roomAbove > roomBelow;
+    const roomAbove = rect.top - margin;
+    const roomBelow = window.innerHeight - rect.bottom - margin;
+    const placeAbove = roomAbove >= box.height + 10 || roomAbove >= roomBelow;
     const top = placeAbove
       ? Math.max(margin, rect.top - box.height - 10)
       : Math.min(window.innerHeight - box.height - margin, rect.bottom + 10);
@@ -310,12 +308,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const show = target => {
     const message = target?.dataset.tooltip?.trim();
-    if (!message) return;
+    if (!message || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
     clearTimeout(hideTimer);
     activeTarget = target;
     bubble.textContent = message;
+    bubble.hidden = false;
     target.setAttribute('aria-describedby', bubble.id);
-    place(target);
+    requestAnimationFrame(() => {
+      if (activeTarget === target) {
+        bubble.classList.add('is-visible');
+        place(target);
+      }
+    });
   };
 
   const hide = (immediate = false) => {
@@ -326,44 +330,19 @@ document.addEventListener('DOMContentLoaded', () => {
       if (activeTarget?.getAttribute('aria-describedby') === bubble.id) activeTarget.removeAttribute('aria-describedby');
       activeTarget = null;
     };
-    if (immediate) close(); else hideTimer = window.setTimeout(close, 140);
+    if (immediate) close(); else hideTimer = window.setTimeout(close, 110);
   };
 
   targets.forEach(target => {
-    target.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') show(target); });
-    target.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') hide(); });
-    target.addEventListener('focus', () => show(target));
-    target.addEventListener('blur', () => hide());
-
-    if (touchMode) {
-      const trigger = document.createElement('span');
-      trigger.className = 'tooltip-help-trigger';
-      trigger.setAttribute('role', 'button');
-      trigger.setAttribute('tabindex', '0');
-      trigger.setAttribute('aria-label', `Help: ${target.dataset.tooltip}`);
-      trigger.textContent = '?';
-      trigger.addEventListener('click', event => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (activeTarget === target && !bubble.hidden) hide(true);
-        else show(target);
-      });
-      trigger.addEventListener('keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          event.stopPropagation();
-          if (activeTarget === target && !bubble.hidden) hide(true);
-          else show(target);
-        }
-      });
-      target.append(trigger);
-    }
+    target.addEventListener('pointerenter', event => {
+      if (event.pointerType === 'mouse') show(target);
+    });
+    target.addEventListener('pointerleave', event => {
+      if (event.pointerType === 'mouse') hide();
+    });
   });
 
-  document.addEventListener('pointerdown', event => {
-    if (!bubble.hidden && !event.target.closest('.tooltip-help-trigger') && !event.target.closest('[data-tooltip]')) hide(true);
-  });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape') hide(true); });
   window.addEventListener('resize', () => { if (activeTarget) place(activeTarget); });
   window.addEventListener('scroll', () => { if (activeTarget) place(activeTarget); }, true);
+
 });
