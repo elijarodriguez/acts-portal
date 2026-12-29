@@ -376,3 +376,20 @@ body,header.brand,.nav,.tabs,.card,.item,.auth-card,.state-card,.feature-card,.a
 [data-theme=light] .news-card-content h3,[data-theme=light] .news-announcement h3{color:#17263C}
 [data-theme=light] .news-meta,[data-theme=light] .news-event-notes,[data-theme=light] .news-announcement-body{color:#34445B}
 [data-theme=light] .news-meta-label,[data-theme=light] .news-card-kicker{color:#806317}
+
+
+/* News page follow-up: inline counts, readable announcement type, and icon-led event metadata. */
+.news-section-heading{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0}
+.news-section-title-row{display:flex;align-items:center;gap:10px;min-width:0}
+.news-section-title-row h2{margin:0;min-width:0}
+.news-section-heading>p{margin:0;font-size:12px;line-height:1.45}
+.news-count{flex:0 0 auto;min-width:25px;width:auto;height:25px;padding:0 8px;margin:0;border-radius:999px;display:inline-flex!important;align-items:center;justify-content:center;background:#24344F;border:1px solid rgba(211,186,104,.48);color:#F2EEE3;font-size:12px;font-weight:800;line-height:1}
+.news-meta{display:flex;align-items:flex-start;gap:7px;margin:0;color:#C5D0DF;font-size:13px;line-height:1.45;min-width:0}
+.news-meta-icon{width:15px;height:15px;flex:0 0 15px;margin-top:2px;color:#D3BA68}
+.news-meta-label{flex:0 0 58px;color:#D3BA68;font-size:11px;font-weight:700;letter-spacing:.1px;text-transform:capitalize}
+.news-meta-value{flex:1;min-width:0;overflow-wrap:anywhere}
+.news-card-kicker{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin:0 0 10px;padding:5px 9px;border:1px solid rgba(211,186,104,.4);border-radius:999px;background:rgba(211,186,104,.10);color:#DCC777;font-size:10px;font-weight:800;letter-spacing:.35px;text-transform:none}
+[data-theme=light] .news-count{background:#F0EAD8;color:#25364D}
+[data-theme=light] .news-meta-icon{color:#806317}
+[data-theme=light] .news-card-kicker{background:#F8F3E5;border-color:#D8C98F;color:#806317}
+@media(max-width:430px){.news-meta{gap:6px;font-size:13px}.news-meta-label{flex-basis:54px}.news-meta-icon{width:14px;height:14px;flex-basis:14px}.news-section-title-row{gap:8px}}
