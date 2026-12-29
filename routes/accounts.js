@@ -3,6 +3,19 @@
 // Returns false when the request is not one of these routes.
 async function handleAccounts(ctx) {
   const { upcoming, latest, when, p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, esc, csrfField, sha, hashPw, checkPw, auth, overLimit, clientIp, tooMany, check, errPage, dup, adminSignup, stamp } = ctx;
+  if (p === '/registration-status' && !post) {
+    const token = (u0.searchParams.get('token') || '').trim();
+    const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' };
+    if (!/^[a-f0-9]{64}$/.test(token)) return send(res, 400, page('Invalid status link', '<div class="auth-card"><h1>Invalid status link</h1><p>This registration status link is not valid. Please use the original link or contact your group administrator.</p><a class="btn" href="/login">Back to sign in</a></div>'), headers);
+    if (overLimit('registration-status|' + clientIp(req), 60, 15 * 60e3)) return send(res, 429, page('Too many attempts', '<p>Too many status checks. Please try again in a few minutes.</p>'), headers);
+    const record = await Q("select u.status from registration_status_tokens t join users u on u.id=t.user_id where t.token_hash=? and t.revoked_at is null and t.expires_at>? and u.role='member'", sha(token), Date.now());
+    if (!record) return send(res, 410, page('Status link expired', '<div class="auth-card"><h1>Status link unavailable</h1><p>This link may have expired or been replaced. Please contact your group administrator for help.</p><a class="btn" href="/login">Back to sign in</a></div>'), headers);
+    let content;
+    if (record.status === 'pending') content = '<span class="t">REGISTRATION STATUS</span><h1>Request submitted</h1><p>Your registration request has been received and is waiting for your group administrator to review it.</p><p>You can safely revisit this page using the same link to check for updates.</p>';
+    else if (record.status === 'approved') content = '<span class="t">REGISTRATION STATUS</span><h1>You’re approved</h1><p>Your account has been approved. You can now sign in to the A.C.T.S. Member Portal.</p><a class="btn" href="/login">Sign in</a>';
+    else content = '<span class="t">REGISTRATION STATUS</span><h1>Registration not approved</h1><p>Your registration request was not approved. Please contact your group administrator if you need assistance.</p>';
+    return send(res, 200, page('Registration status', `<div class="auth-card">${content}</div>`), headers);
+  }
     if (p === '/request' && !post) {
       return send(res, 200, page('Invitation required', '<div class="auth-card"><span class="t">MEMBER INVITATION</span><h1>An invitation is required</h1><p>Ask your group administrator for an invitation link to create an account.</p><p><a class="btn" href="/login">Back to log in</a></p></div>'));
     }

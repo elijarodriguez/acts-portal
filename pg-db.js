@@ -32,6 +32,8 @@ create table if not exists course_sessions(id ${ID}, session_number integer not 
 create table if not exists member_course_progress(id ${ID}, member_id integer not null references users(id), session_id integer not null references course_sessions(id), finished integer not null default 0 check(finished in (0,1)), finished_at text, unique(member_id, session_id));
 create table if not exists member_invites(id ${ID}, group_id integer not null references groups(id), token_hash text not null unique, created_by integer not null references users(id), expires_at bigint not null, used_at bigint, revoked_at bigint, redeemed_user_id integer references users(id), created_at ${stamp}, max_uses integer not null default 1, use_count integer not null default 0);
 create table if not exists password_resets(id ${ID}, user_id integer not null references users(id), token_hash text not null unique, expires_at bigint not null, used_at bigint);
+create table if not exists registration_status_tokens(id ${ID}, user_id integer not null references users(id), token_hash text not null unique, expires_at bigint not null, revoked_at bigint, created_at ${stamp});
+create index if not exists registration_status_tokens_user_expiry_idx on registration_status_tokens(user_id, expires_at);
 create index if not exists users_group_status_idx on users(group_id, status);
 create index if not exists news_group_kind_date_idx on news(group_id, kind, event_date);
 create index if not exists services_group_date_idx on services(group_id, service_date, service_time);
