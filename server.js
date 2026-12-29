@@ -110,8 +110,16 @@ function createApp(db, { sendMail = mailer.sendMail } = {}) {
   const dateTile = d => { const date = new Date(d + 'T00:00:00Z'); if (Number.isNaN(date.getTime())) return ''; return `<span class="date-tile" aria-hidden="true"><b>${date.getUTCDate()}</b>${date.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' })}</span>`; };
   const upcoming = (gid, n) => A("select * from news where group_id=? and kind='event' and event_date>=? order by event_date,event_time limit ?", gid, today(), n);
   const latest = (gid, n) => A("select * from news where group_id=? and kind='announcement' order by id desc limit ?", gid, n);
-  const evHtml = e => `<article class="event news-event">${dateTile(e.event_date)}<div class="news-card-content"><h3>${esc(e.title)}</h3><p class="news-meta"><span class="news-meta-label">DATE</span><span class="news-meta-value">${esc(longDate(e.event_date))}</span></p>${clock(e.event_time) ? `<p class="news-meta"><span class="news-meta-label">TIME</span><span class="news-meta-value">${esc(clock(e.event_time))}</span></p>` : ''}${e.place ? `<p class="news-meta"><span class="news-meta-label">LOCATION</span><span class="news-meta-value">${esc(e.place)}</span></p>` : ''}${e.body ? `<p class="pre news-event-notes">${esc(e.body)}</p>` : ''}</div></article>`;
-  const anHtml = a => `<article class="announcement-card news-announcement"><span class="news-card-kicker">GROUP ANNOUNCEMENT</span><h3>${esc(a.title)}</h3><p class="muted news-posted">Posted ${esc(stamp(a.created_at))}</p><p class="pre news-announcement-body">${esc(a.body)}</p></article>`;
+  const newsIcon = (name) => {
+    const paths = {
+      calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+      clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+      pin: '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>'
+    };
+    return `<svg class="news-meta-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
+  };
+  const evHtml = e => `<article class="event news-event">${dateTile(e.event_date)}<div class="news-card-content"><h3>${esc(e.title)}</h3><p class="news-meta">${newsIcon('calendar')}<span class="news-meta-label">Date</span><span class="news-meta-value">${esc(longDate(e.event_date))}</span></p>${clock(e.event_time) ? `<p class="news-meta">${newsIcon('clock')}<span class="news-meta-label">Time</span><span class="news-meta-value">${esc(clock(e.event_time))}</span></p>` : ''}${e.place ? `<p class="news-meta">${newsIcon('pin')}<span class="news-meta-label">Location</span><span class="news-meta-value">${esc(e.place)}</span></p>` : ''}${e.body ? `<p class="pre news-event-notes">${esc(e.body)}</p>` : ''}</div></article>`;
+  const anHtml = a => `<article class="announcement-card news-announcement"><span class="news-card-kicker">Group Announcement</span><h3>${esc(a.title)}</h3><p class="muted news-posted">Posted ${esc(stamp(a.created_at))}</p><p class="pre news-announcement-body">${esc(a.body)}</p></article>`;
   const newsCheck = (kind, f) => {
     const title = (f.title || '').trim(), body = (f.body || '').trim(), place = (f.place || '').trim(), date = f.date || '', time = f.time || '';
     const errs = [];
