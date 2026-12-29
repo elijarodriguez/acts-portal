@@ -3,7 +3,7 @@ const http = require('http'), fs = require('fs');
 const QRCode = require('qrcode');
 const PDFDocument = require('pdfkit');
 require('./config');
-const { esc, page, bar, tabs, post1 } = require('./views');
+const { esc, page, bar, tabs, post1, uiIcon } = require('./views');
 const { openDb, seed } = require('./db');
 const { sha, hashPw, checkPw, randomToken, createAuth } = require('./auth');
 const { createStorage } = require('./storage');
@@ -106,20 +106,12 @@ function createApp(db, { sendMail = mailer.sendMail } = {}) {
     if (Number.isNaN(d.getTime())) return String(value || '');
     return new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Riyadh', year: 'numeric', month: 'long', day: 'numeric', ...(withTime ? { hour: 'numeric', minute: '2-digit' } : { weekday: 'long' }) }).format(d);
   };
-  const when = (date, time, place) => `<p class="muted">${esc(longDate(date))}${clock(time) ? '<br>Time: ' + esc(clock(time)) : ''}${place ? '<br>Location: ' + esc(place) : ''}</p>`;
+  const when = (date, time, place) => `<div class="meta-list"><span class="meta-row">${uiIcon('calendar')}<span>${esc(longDate(date))}</span></span>${clock(time) ? `<span class="meta-row">${uiIcon('clock')}<span>${esc(clock(time))}</span></span>` : ''}${place ? `<span class="meta-row">${uiIcon('pin')}<span>${esc(place)}</span></span>` : ''}</div>`;
   const dateTile = d => { const date = new Date(d + 'T00:00:00Z'); if (Number.isNaN(date.getTime())) return ''; return `<span class="date-tile" aria-hidden="true"><b>${date.getUTCDate()}</b>${date.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' })}</span>`; };
   const upcoming = (gid, n) => A("select * from news where group_id=? and kind='event' and event_date>=? order by event_date,event_time limit ?", gid, today(), n);
   const latest = (gid, n) => A("select * from news where group_id=? and kind='announcement' order by id desc limit ?", gid, n);
-  const newsIcon = (name) => {
-    const paths = {
-      calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
-      clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-      pin: '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>'
-    };
-    return `<svg class="news-meta-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
-  };
-  const evHtml = e => `<article class="event news-event">${dateTile(e.event_date)}<div class="news-card-content"><h3>${esc(e.title)}</h3><p class="news-meta" aria-label="Date">${newsIcon('calendar')}<span class="sr-only">Date</span><span class="news-meta-value">${esc(longDate(e.event_date))}</span></p>${clock(e.event_time) ? `<p class="news-meta" aria-label="Time">${newsIcon('clock')}<span class="sr-only">Time</span><span class="news-meta-value">${esc(clock(e.event_time))}</span></p>` : ''}${e.place ? `<p class="news-meta" aria-label="Location">${newsIcon('pin')}<span class="sr-only">Location</span><span class="news-meta-value">${esc(e.place)}</span></p>` : ''}${e.body ? `<p class="pre news-event-notes">${esc(e.body)}</p>` : ''}</div></article>`;
-  const anHtml = a => `<article class="announcement-card news-announcement"><span class="news-card-kicker">Group Announcement</span><h3>${esc(a.title)}</h3><p class="muted news-posted">Posted ${esc(stamp(a.created_at))}</p><p class="pre news-announcement-body">${esc(a.body)}</p></article>`;
+  const evHtml = e => `<article class="event news-event">${dateTile(e.event_date)}<div class="news-card-content"><h3>${esc(e.title)}</h3><div class="news-event-details"><div class="news-meta" aria-label="Date">${uiIcon('calendar', 'news-meta-icon')}<span class="sr-only">Date</span><span class="news-meta-value">${esc(longDate(e.event_date))}</span></div>${clock(e.event_time) ? `<div class="news-meta" aria-label="Time">${uiIcon('clock', 'news-meta-icon')}<span class="sr-only">Time</span><span class="news-meta-value">${esc(clock(e.event_time))}</span></div>` : ''}${e.place ? `<div class="news-meta" aria-label="Location">${uiIcon('pin', 'news-meta-icon')}<span class="sr-only">Location</span><span class="news-meta-value">${esc(e.place)}</span></div>` : ''}</div>${e.body ? `<p class="pre news-event-notes">${esc(e.body)}</p>` : ''}</div></article>`;
+  const anHtml = a => `<article class="announcement-card news-announcement"><span class="news-card-kicker">Group Announcement</span><h3>${esc(a.title)}</h3><p class="muted news-posted metadata-line">${uiIcon('calendar')}<span>Posted ${esc(stamp(a.created_at))}</span></p><p class="pre news-announcement-body">${esc(a.body)}</p></article>`;
   const newsCheck = (kind, f) => {
     const title = (f.title || '').trim(), body = (f.body || '').trim(), place = (f.place || '').trim(), date = f.date || '', time = f.time || '';
     const errs = [];
