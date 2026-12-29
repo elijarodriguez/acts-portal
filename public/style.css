@@ -106,3 +106,4 @@ body:has(.tabs) .card,body:has(.tabs) main>.item{border-color:#2C3D57;border-rad
 .invite-link-card{display:flex;flex-direction:column;gap:12px}.invite-link-card code{display:block;overflow-wrap:anywhere;word-break:break-all;font-size:13px;line-height:1.6;background:#0B1626;border-radius:10px;padding:10px}
 .invite-actions{display:flex;gap:10px}.invite-actions button{flex:1;margin:0;background:#D3BA68;color:#0B1626}.invite-actions button+button{background:transparent;color:#D3BA68}.invite-actions [hidden]{display:none}
 .stack{display:flex;flex-direction:column;gap:10px;margin-top:14px}.stack .btn{margin:0;justify-content:center}
+.groups-fold{margin-top:16px;padding:0 12px}.groups-fold .table-wrap{margin-bottom:12px;max-height:320px;overflow:auto}.groups th,.groups td{padding:7px 6px}.groups thead th{position:sticky;top:0;background:#12233A}
