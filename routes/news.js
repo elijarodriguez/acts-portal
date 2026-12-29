@@ -8,7 +8,11 @@ function createNewsRoute() {
     if (p === '/news' && !post) {
       if (!me) return go(res, '/login');
       if (me.role !== 'member') return go(res, '/admin');
-      send(res, 200, page('News', `${bar(me, '/news')}<h1>News</h1><h2>Schedule</h2>${(await upcoming(me.group_id, 100)).map(evHtml).join('') || '<p class="empty-state">Nothing scheduled yet. Your group admin can add the next event.</p>'}<h2>Announcements</h2>${(await latest(me.group_id, 100)).map(anHtml).join('') || '<p class="empty-state">No announcements yet. New updates from your group will appear here.</p>'}`));
+      const events = await upcoming(me.group_id, 100);
+      const announcements = await latest(me.group_id, 100);
+      const scheduleContent = events.map(evHtml).join('') || '<p class="empty-state">Nothing scheduled yet. Your group admin can add the next event.</p>';
+      const announcementContent = announcements.map(anHtml).join('') || '<p class="empty-state">No announcements yet. New updates from your group will appear here.</p>';
+      send(res, 200, page('News', `${bar(me, '/news')}<header class="news-page-header"><span class="eyebrow">A.C.T.S. COMMUNITY</span><h1>News</h1><p>Stay up to date with your group’s schedules and announcements.</p></header><section class="news-section" aria-labelledby="news-schedule-heading"><div class="news-section-heading"><span class="news-section-mark" aria-hidden="true">▦</span><div><h2 id="news-schedule-heading">Schedule</h2><p>Upcoming church activities</p></div><span class="news-count">${events.length}</span></div><div class="news-list">${scheduleContent}</div></section><section class="news-section" aria-labelledby="news-announcements-heading"><div class="news-section-heading"><span class="news-section-mark" aria-hidden="true">i</span><div><h2 id="news-announcements-heading">Announcements</h2><p>Updates from your group</p></div><span class="news-count">${announcements.length}</span></div><div class="news-list">${announcementContent}</div></section>`));
       return true;
     }
     if (p === '/admin/news' && !post) {
