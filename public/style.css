@@ -275,11 +275,13 @@ header.brand>div{min-width:0}.next-session-action{margin:0;min-height:52px;displ
 [data-theme=light] .theme-toggle.floating{background:#FFFFFF}
 @keyframes theme-icon-pop{0%{opacity:.55;transform:rotate(-35deg) scale(.72)}65%{opacity:1;transform:rotate(12deg) scale(1.12)}100%{transform:rotate(0) scale(1)}}
 
-/* Viewport-aware contextual tooltips. Position is calculated in app.js and clamped to the screen. */
+/* Short contextual tooltips. They appear on mouse hover and keyboard focus, not as a mobile-only dependency. */
 .nav a[data-tooltip],.tabs a[data-tooltip],.tabs strong[data-tooltip],.theme-toggle[data-tooltip],.password-toggle[data-tooltip]{position:relative}
-.portal-tooltip{position:fixed;z-index:10000;max-width:min(260px,calc(100vw - 24px));width:max-content;padding:9px 11px;border:1px solid #6B6244;border-radius:9px;background:#07101D;color:#F2EEE3;font-size:12px;font-weight:650;line-height:1.4;text-align:center;white-space:normal;overflow-wrap:anywhere;box-shadow:0 8px 22px rgba(0,0,0,.32);pointer-events:none;opacity:1;visibility:visible}
-.portal-tooltip[hidden]{display:none}
-[data-theme=light] .portal-tooltip{background:#14213A;border-color:#8A8F99;color:#FFFFFF}
+.nav a[data-tooltip]::after,.tabs a[data-tooltip]::after,.tabs strong[data-tooltip]::after,.theme-toggle[data-tooltip]::after,.password-toggle[data-tooltip]::after{content:attr(data-tooltip);position:absolute;left:50%;bottom:calc(100% + 10px);z-index:60;width:max-content;max-width:min(240px,calc(100vw - 28px));padding:8px 10px;border:1px solid #6B6244;border-radius:8px;background:#07101D;color:#F2EEE3;font-size:12px;font-weight:600;line-height:1.35;text-align:center;white-space:normal;box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,4px);transition:opacity .14s ease,transform .14s ease,visibility .14s ease}
+.nav a[data-tooltip]:hover::after,.nav a[data-tooltip]:focus-visible::after,.tabs a[data-tooltip]:hover::after,.tabs a[data-tooltip]:focus-visible::after,.tabs strong[data-tooltip]:focus-visible::after,.theme-toggle[data-tooltip]:hover::after,.theme-toggle[data-tooltip]:focus-visible::after,.password-toggle[data-tooltip]:hover::after,.password-toggle[data-tooltip]:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.theme-toggle[data-tooltip]::after{left:auto;right:0;transform:translateY(4px);text-align:left}
+.theme-toggle[data-tooltip]:hover::after,.theme-toggle[data-tooltip]:focus-visible::after{transform:translateY(0)}
+[data-theme=light] .nav a[data-tooltip]::after,[data-theme=light] .tabs a[data-tooltip]::after,[data-theme=light] .tabs strong[data-tooltip]::after,[data-theme=light] .theme-toggle[data-tooltip]::after,[data-theme=light] .password-toggle[data-tooltip]::after{background:#14213A;border-color:#8A8F99;color:#FFFFFF}
 
 /* Consistent press feedback on touch screens; navigation labels stay visible without hover. */
 .nav a,.tabs a,.btn,.password-toggle{transition:background-color .16s ease,color .16s ease,border-color .16s ease,transform .16s ease}
@@ -292,7 +294,25 @@ body,header.brand,.nav,.tabs,.card,.item,.auth-card,.state-card,.feature-card,.a
 [data-theme=light]{color-scheme:light}
 @media(prefers-reduced-motion:reduce){.theme-toggle.is-changing .theme-icon{animation:none}.theme-toggle,.nav a,.tabs a,.btn{transition:none}}
 
-
+/* Mobile UX refinement: hover tooltips are desktop-only. On touch devices,
+   navigation labels remain visible and descriptions must not float off-screen. */
+@media (hover: none), (pointer: coarse) {
+  .nav a[data-tooltip]::after,
+  .tabs a[data-tooltip]::after,
+  .tabs strong[data-tooltip]::after,
+  .theme-toggle[data-tooltip]::after,
+  .password-toggle[data-tooltip]::after {
+    content: none !important;
+    display: none !important;
+  }
+  .nav a:focus-visible,
+  .tabs a:focus-visible,
+  .tabs strong:focus-visible,
+  .theme-toggle:focus-visible,
+  .password-toggle:focus-visible {
+    outline-offset: 2px;
+  }
+}
 
 /* Keep the loading dialog comfortable on narrow phones and above safe areas. */
 @media (max-width: 600px) {
@@ -316,3 +336,41 @@ body,header.brand,.nav,.tabs,.card,.item,.auth-card,.state-card,.feature-card,.a
     overflow-wrap: anywhere;
   }
 }
+
+
+/* News page: clear hierarchy and mobile-first schedule/announcement cards. */
+.news-page-header{display:flex;flex-direction:column;gap:7px;margin:8px 0 10px;padding:4px 0 18px;border-bottom:1px solid #2C3D57}
+.news-page-header .eyebrow{color:#D3BA68;font-size:11px;font-weight:800;letter-spacing:1.2px}
+.news-page-header h1{font-size:clamp(32px,8vw,42px);line-height:1.08}
+.news-page-header p{font-size:14px;line-height:1.5;max-width:36rem}
+.news-section{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+.news-section+.news-section{margin-top:18px}
+.news-section-heading{display:flex;align-items:center;gap:11px;min-width:0}
+.news-section-heading>div{flex:1;min-width:0}
+.news-section-heading h2{font-size:22px;line-height:1.2}
+.news-section-heading p{font-size:12px;margin-top:3px}
+.news-section-mark{width:36px;height:36px;flex:none;display:grid;place-items:center;border:1px solid #6B6244;border-radius:11px;color:#D3BA68;font-size:20px;font-weight:800}
+.news-count{min-width:28px;height:28px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;border-radius:99px;background:#24344F;color:#F2EEE3;font-size:12px;font-weight:800}
+.news-list{display:flex;flex-direction:column;gap:12px}
+.news-event{align-items:flex-start;gap:14px;padding:15px;border-radius:16px;background:#12233A;border:1px solid #2C3D57}
+.news-event .date-tile{width:58px;height:62px;border-radius:12px}
+.news-card-content{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
+.news-card-content h3,.news-announcement h3{margin:0;color:#F2EEE3;font-family:Georgia,serif;font-size:21px;line-height:1.2;overflow-wrap:anywhere}
+.news-meta{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:baseline;color:#C5D0DF;font-size:13px;line-height:1.4}
+.news-meta-label{color:#D3BA68;font-size:10px;font-weight:800;letter-spacing:.7px}
+.news-event-notes{margin-top:3px;padding-top:8px;border-top:1px solid #2C3D57;color:#C5D0DF;font-size:14px;line-height:1.5}
+.news-announcement{padding:17px;border:1px solid #2C3D57;border-left:4px solid #D3BA68;border-radius:15px;background:#12233A}
+.news-card-kicker{display:block;margin-bottom:8px;color:#D3BA68;font-size:10px;font-weight:800;letter-spacing:1px}
+.news-announcement .news-posted{margin:7px 0 11px;font-size:12px}
+.news-announcement-body{color:#D5DFEA;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.home-announcement-card .eyebrow,.home-service-card .eyebrow{display:block;margin-bottom:8px}
+.home-announcement-card h2,.home-service-card h2{line-height:1.2;overflow-wrap:anywhere}
+.home-announcement-card .quiet-link{margin:12px 0 0}
+@media(max-width:430px){.news-event{gap:11px;padding:12px}.news-event .date-tile{width:52px;height:58px}.news-card-content h3,.news-announcement h3{font-size:19px}.news-section-heading h2{font-size:20px}.news-announcement{padding:15px}}
+[data-theme=light] .news-page-header{border-color:#D8D2C2}
+[data-theme=light] .news-section-mark{border-color:#D8D2C2;color:#806317}
+[data-theme=light] .news-count{background:#F0EAD8;color:#25364D}
+[data-theme=light] .news-event,[data-theme=light] .news-announcement{background:#FFFFFF;border-color:#D8D2C2}
+[data-theme=light] .news-card-content h3,[data-theme=light] .news-announcement h3{color:#17263C}
+[data-theme=light] .news-meta,[data-theme=light] .news-event-notes,[data-theme=light] .news-announcement-body{color:#34445B}
+[data-theme=light] .news-meta-label,[data-theme=light] .news-card-kicker{color:#806317}

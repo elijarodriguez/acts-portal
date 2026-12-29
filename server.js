@@ -110,8 +110,8 @@ function createApp(db, { sendMail = mailer.sendMail } = {}) {
   const dateTile = d => { const date = new Date(d + 'T00:00:00Z'); if (Number.isNaN(date.getTime())) return ''; return `<span class="date-tile" aria-hidden="true"><b>${date.getUTCDate()}</b>${date.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' })}</span>`; };
   const upcoming = (gid, n) => A("select * from news where group_id=? and kind='event' and event_date>=? order by event_date,event_time limit ?", gid, today(), n);
   const latest = (gid, n) => A("select * from news where group_id=? and kind='announcement' order by id desc limit ?", gid, n);
-  const evHtml = e => `<article class="event">${dateTile(e.event_date)}<div><h2>${esc(e.title)}</h2>${when(e.event_date, e.event_time, e.place)}${e.body ? `<p class="pre">${esc(e.body)}</p>` : ''}</div></article>`;
-  const anHtml = a => `<article class="announcement-card"><h2>${esc(a.title)}</h2><p class="muted">Posted ${esc(stamp(a.created_at))}</p><p class="pre">${esc(a.body)}</p></article>`;
+  const evHtml = e => `<article class="event news-event">${dateTile(e.event_date)}<div class="news-card-content"><h3>${esc(e.title)}</h3><p class="news-meta"><span class="news-meta-label">DATE</span>${esc(longDate(e.event_date))}</p>${clock(e.event_time) ? `<p class="news-meta"><span class="news-meta-label">TIME</span>${esc(clock(e.event_time))}</p>` : ''}${e.place ? `<p class="news-meta"><span class="news-meta-label">LOCATION</span>${esc(e.place)}</p>` : ''}${e.body ? `<p class="pre news-event-notes">${esc(e.body)}</p>` : ''}</div></article>`;
+  const anHtml = a => `<article class="announcement-card news-announcement"><span class="news-card-kicker">GROUP ANNOUNCEMENT</span><h3>${esc(a.title)}</h3><p class="muted news-posted">Posted ${esc(stamp(a.created_at))}</p><p class="pre news-announcement-body">${esc(a.body)}</p></article>`;
   const newsCheck = (kind, f) => {
     const title = (f.title || '').trim(), body = (f.body || '').trim(), place = (f.place || '').trim(), date = f.date || '', time = f.time || '';
     const errs = [];
