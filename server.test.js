@@ -304,7 +304,28 @@ test('attendance dashboard toggles manual status and keeps changes group-scoped'
   assert.equal((await call('/admin/attendance/update', { cookie: adminCookie, body: { service: String(serviceId), member: String(memberId), status: 'absent' } })).status, 303);
   record = (await db.prepare('select status,source from attendance where service_id=? and member_id=?').get(serviceId, memberId));
   assert.deepEqual(record, { status: 'absent', source: 'manual' });
+  const afterAbsent = await (await call(`/admin/attendance?service=${serviceId}`, { cookie: adminCookie })).text();
+  assert.match(afterAbsent, /Marked absent/);
   assert.equal((await call('/admin/attendance/update', { cookie: adminCookie, body: { service: String(serviceId), member: String(otherMemberId), status: 'present' } })).status, 404);
+});
+
+test('group admins can close only their own attendance session and revoke its QR code', async () => {
+  const group1 = await gid('Group 1');
+  const serviceId = Number((await db.prepare('insert into services(group_id,name,service_date,created_by) values(?,?,?,?)').run(group1, 'Closeable service', '2099-12-26', await uid('admin1@example.local'))).lastInsertRowid);
+  const token = crypto.randomBytes(32).toString('hex');
+  (await db.prepare('insert into qr_tokens(service_id,token_hash,created_at,expires_at) values(?,?,?,?)').run(serviceId, sha(token), Date.now(), Date.now() + 1800000));
+  const admin = (await login('admin1@example.local')).cookie;
+  const otherAdmin = (await login('admin2@example.local')).cookie;
+  assert.equal((await call('/admin/services/complete', { cookie: otherAdmin, body: { id: String(serviceId) } })).status, 404);
+  assert.equal((await call('/admin/services/complete', { cookie: admin, body: { id: String(serviceId) } })).status, 303);
+  const service = await db.prepare('select status from services where id=?').get(serviceId);
+  const qr = await db.prepare('select revoked_at from qr_tokens where service_id=?').get(serviceId);
+  assert.equal(service.status, 'completed');
+  assert.ok(qr.revoked_at);
+  const member = (await login('n1@example.local', 'member-pass-1234')).cookie;
+  assert.equal((await call(`/check-in?service=${serviceId}&token=${token}`, { cookie: member })).status, 400);
+  const dashboard = await (await call(`/admin/attendance?service=${serviceId}&msg=closed`, { cookie: admin })).text();
+  assert.match(dashboard, /Attendance session closed/);
 });
 
 test('course sessions unlock in order and locked pages explain the prerequisite', async () => {

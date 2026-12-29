@@ -384,3 +384,13 @@ body,header.brand,.nav,.tabs,.card,.item,.auth-card,.state-card,.feature-card,.a
 .action-icon{display:inline-block!important;width:16px!important;height:16px!important;min-width:16px!important;max-width:16px!important;min-height:16px!important;max-height:16px!important;margin-right:7px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .nav a svg,.tabs a svg,.tabs strong svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 @media(prefers-reduced-motion:reduce){.app-tooltip{transition:none}}
+
+/* Mobile-first member QR scanner */
+.scanner-frame{position:relative;width:min(100%,420px);aspect-ratio:4/3;overflow:hidden;border:2px solid #D3BA68;border-radius:14px;background:#050B14;margin:8px auto}
+.scanner-frame video{display:block;width:100%;height:100%;object-fit:cover}
+.scanner-guide{position:absolute;inset:14%;border:3px solid rgba(211,186,104,.95);border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.16);pointer-events:none}
+.scanner-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;width:100%}
+.scanner-status{max-width:42rem;margin:4px auto;color:var(--muted,#B9C2CE);font-size:.95rem}
+.scanner-file{cursor:pointer;display:inline-flex;justify-content:center}
+@media(max-width:600px){.scanner-frame{width:100%;max-width:360px}.scanner-actions>*{flex:1;min-width:130px}}
+[data-theme=light] .scanner-frame{border-color:#A8861F}
