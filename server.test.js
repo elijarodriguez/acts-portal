@@ -571,3 +571,18 @@ test('a typed number overrides the chosen invite size', async () => {
   await call('/admin/invites', { cookie: admin.cookie, body: { max_uses: '1', custom_uses: '500' } });
   assert.equal(await latest(), 100);
 });
+
+test('attendance history shows present or absent clearly', async () => {
+  const group = (await db.prepare("select id from groups where name='Group 1'").get()).id;
+  await db.prepare("insert into users(name,email,pw,group_id,role,status) values('Record Person','record@example.local',?,?,'member','approved')").run(require('./auth').hashPw('member-pass-1234'), group);
+  const me = await uid('record@example.local'), by = await uid('admin1@example.local');
+  for (const status of ['present', 'absent']) {
+    const id = (await db.prepare("insert into services(group_id,name,service_date,created_by) values(?,?,'2099-01-01',?)").run(group, status + ' record', by)).lastInsertRowid;
+    await db.prepare("insert into attendance(service_id,member_id,status,source,checked_in_at) values(?,?,?,'manual','2026-12-29 10:00:00')").run(Number(id), me, status);
+  }
+  const member = await login('record@example.local', 'member-pass-1234');
+  const html = await (await call('/check-in', { cookie: member.cookie })).text();
+  assert.match(html, /✓ Present/);
+  assert.match(html, /✕ Absent/);
+  assert.equal(html.match(/Checked in /g).length, 1);
+});
