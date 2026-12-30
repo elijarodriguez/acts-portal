@@ -545,3 +545,29 @@ test('a finished session offers the next one', async () => {
   assert.match(html, /href="\/course\?session=2">Next session/);
   assert.match(html, /<button disabled>Finished/);
 });
+
+test('invitation history shows active links first and can be filtered', async () => {
+  const admin = await login('admin1@example.local');
+  const group = (await db.prepare("select id from groups where name='Group 1'").get()).id;
+  const by = await uid('admin1@example.local');
+  await db.prepare('delete from member_invites where group_id=?').run(group);
+  for (const [hash, expires, revoked] of [['h-active', Date.now() + 60000, null], ['h-expired', Date.now() - 60000, null], ['h-cancelled', Date.now() + 60000, Date.now()]]) {
+    await db.prepare('insert into member_invites(group_id,token_hash,created_by,expires_at,revoked_at,max_uses) values(?,?,?,?,?,1)').run(group, hash, by, expires, revoked);
+  }
+  const rows = async query => ((await (await call('/admin/invites' + query, { cookie: admin.cookie })).text()).match(/<li><span class="invite-state (\w+)/g) || []).map(x => x.split(' ').pop());
+  assert.deepEqual(await rows(''), ['active']);
+  assert.deepEqual(await rows('?status=expired'), ['expired']);
+  assert.deepEqual(await rows('?status=cancelled'), ['cancelled']);
+  assert.equal((await rows('?status=all')).length, 3);
+});
+
+test('a typed number overrides the chosen invite size', async () => {
+  const admin = await login('admin1@example.local');
+  const latest = async () => (await db.prepare('select max_uses from member_invites order by id desc limit 1').get()).max_uses;
+  await call('/admin/invites', { cookie: admin.cookie, body: { max_uses: '10' } });
+  assert.equal(await latest(), 10);
+  await call('/admin/invites', { cookie: admin.cookie, body: { max_uses: '10', custom_uses: '42' } });
+  assert.equal(await latest(), 42);
+  await call('/admin/invites', { cookie: admin.cookie, body: { max_uses: '1', custom_uses: '500' } });
+  assert.equal(await latest(), 100);
+});
