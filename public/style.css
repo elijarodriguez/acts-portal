@@ -411,3 +411,17 @@ label.btn.scanner-file{display:flex;flex-direction:row;align-items:center;justif
 .builder-note{margin:0;padding:10px 12px;border-radius:10px;background:#0B1626;font-size:12px;color:#B9C2CE}.builder button{width:100%;min-height:52px;margin:0}
 [data-theme=light] .builder{background:#FFFFFF;border-color:#D8D2C2;border-top-color:#A8861F}[data-theme=light] .builder h2,[data-theme=light] .builder legend,[data-theme=light] .builder label,[data-theme=light] .use-chip b{color:#14213A}[data-theme=light] .builder-head p,[data-theme=light] .builder-note,[data-theme=light] .use-chip span{color:#4A5568}[data-theme=light] .use-chip span,[data-theme=light] .builder-note{background:#F6F4EE}[data-theme=light] .use-chip span{border-color:#D8D2C2}[data-theme=light] .use-chip input:checked+span{border-color:#A8861F;background:#F8F0D8}[data-theme=light] .builder input[type=number],[data-theme=light] .builder select{background:#FFFFFF;color:#14213A;border-color:#8A8F99}
 .attendance-record{flex-direction:column;align-items:stretch}.record-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.record-head strong{min-width:0;overflow-wrap:anywhere}.record-head .status-badge{flex:none;margin:0;white-space:nowrap}
+
+/* Buttons: one hover, press and entrance behavior everywhere. */
+button,.btn{transition:transform .16s ease,box-shadow .16s ease,filter .16s ease,background-color .16s ease,color .16s ease,border-color .16s ease}
+@media(hover:hover){
+  button:not(:disabled):not(.theme-toggle):hover,.btn:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(211,186,104,.28);filter:brightness(1.07)}
+  .invite-filters a:hover,.use-chip:hover span{border-color:#D3BA68;transform:translateY(-2px)}
+  .nav a:hover svg,.tabs a:hover svg{transform:translateY(-2px)}
+}
+.invite-filters a,.use-chip span,.nav svg,.tabs svg{transition:transform .16s ease,border-color .16s ease,background-color .16s ease}
+button:not(:disabled):not(.theme-toggle):active,.btn:active,.invite-filters a:active,.use-chip:active span{transform:scale(.97);box-shadow:none}
+button:disabled{cursor:not-allowed}
+.status-badge{animation:pop-in .25s ease both}
+@keyframes pop-in{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){button,.btn,.invite-filters a,.use-chip span,.nav svg,.tabs svg{transition:none}button:hover,.btn:hover,button:active,.btn:active,.invite-filters a:hover,.use-chip:hover span,.nav a:hover svg,.tabs a:hover svg{transform:none!important}.status-badge{animation:none}}
