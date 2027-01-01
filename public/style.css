@@ -448,3 +448,7 @@ html:has(.about-values){scroll-behavior:smooth}
 [data-theme=light] .acts-letters a{background:#E7E2D6;border-color:#C9C1AD;color:#14213A}[data-theme=light] .acts-letters a:hover{border-color:#A8861F}[data-theme=light] .about-values li:target{border-color:#A8861F}
 .fold>p{margin:0 0 14px;line-height:1.6}[data-theme=light] .fold{background:#F3F0E8;border-color:#C9C1AD}
 body:has(.theme-toggle.floating) .auth-card:not(.signin){margin-top:52px}
+
+/* Numbers line up in columns, and headings wrap evenly. */
+.groups,.overview-stat strong,.ring text,.date-tile,.invite-info,.progress-summary{font-variant-numeric:tabular-nums}
+h1,h2,h3,summary{text-wrap:balance}p{text-wrap:pretty}

@@ -619,3 +619,10 @@ test('an over-long signup email is refused', async () => {
   const r = await signup({ body: { name: 'Long', email: 'a'.repeat(250) + '@example.local', password: 'member-pass-1234', group } });
   assert.equal(r.status, 400);
 });
+
+test('terms are readable before signing up and name no organization', async () => {
+  const r = await call('/terms');
+  assert.equal(r.status, 200);
+  assert.doesNotMatch(await r.text(), /A\.C\.T\.S|ALLIANCE|church/i);
+  assert.match(await (await call('/login')).text(), /href="\/terms"/);
+});
