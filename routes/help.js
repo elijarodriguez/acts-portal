@@ -48,7 +48,7 @@ async function handleHelp(ctx) {
     return send(res, 200, page('Password saved', card('Password saved', '<p>You can now sign in with your new password.</p><p class="auth-link"><a href="/login">Sign in</a></p>')));
   }
   if (p === '/privacy' && !post) {
-    const section = (title, text) => `<section class="item"><h2>${title}</h2><p>${text}</p></section>`;
+    const section = (title, text, open) => `<details class="fold"${open ? ' open' : ''}><summary>${title}</summary><p>${text}</p></details>`;
     // Signed-out visitors can read this, so it must not name the organization.
     return send(res, 200, page('Privacy notice', `<h1>Privacy notice</h1><p class="muted">Draft. Waiting for approval.</p>${section('What we keep', 'Your name, email, group and password (stored scrambled, never as plain text). Also your attendance, course progress and a record of important account actions.')}${section('Why', 'To check who may sign in, run your group, record attendance, track the course and give certificates.')}${section('Who can see it', 'Your group admins see the details and attendance of their group. The main administrator can see all groups. The people who maintain the app can reach the data to keep it working.')}${section('Services we use', 'A hosting company stores and runs the app. An email company delivers password emails. These may be outside the country where you live.')}${section('Cookies', 'One cookie keeps you signed in. We use no advertising or tracking cookies.')}${section('How long', 'We keep your information while your account is in use. You can ask for it to be corrected or deleted.')}${section('Questions', 'Ask your group admin, who will pass your request to the main administrator.')}<p><a href="/">Back</a></p>`));
   }

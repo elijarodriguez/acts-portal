@@ -437,3 +437,14 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   window.addEventListener('pagehide', stop);
 });
+
+// The invitation card names whichever group is chosen.
+document.addEventListener('DOMContentLoaded', () => {
+  const label = document.querySelector('[data-invite-group]');
+  const select = document.querySelector('.builder select[name="group_id"]');
+  if (!label || !select) return;
+  const update = () => { label.textContent = `For ${select.options[select.selectedIndex].text}`; };
+  select.addEventListener('change', update);
+  window.addEventListener('pageshow', update);
+  update();
+});
