@@ -7,7 +7,7 @@ const page = (title, body) => {
   const securedBody = match ? body.replace(/<form method="post"([^>]*)>/g, `<form method="post"$1><input type="hidden" name="_csrf" value="${match[1]}">`) : body;
   // Only signed-in pages (they carry the identity bar) may name the organization.
   const neutral = !securedBody.includes('<div class="bar">');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${neutral ? 'Member Portal' : esc(title)}</title><script src="/theme.js?v=3"></script><link rel="stylesheet" href="/style.css?v=29"></head><body>${neutral ? '' : '<header class="brand"><img class="logo" src="/acts_logo.png" alt="A.C.T.S. logo"><div><div class="bn">A.C.T.S.</div><div class="bs">ALLIANCE OF CHRISTIAN TEAMS IN SAUDI ARABIA</div></div></header>'}<main>${securedBody}</main><script src="/app.js?v=10" defer></script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${neutral ? 'Member Portal' : esc(title)}</title><script src="/theme.js?v=3"></script><link rel="stylesheet" href="/style.css?v=31"></head><body>${neutral ? '' : '<header class="brand"><img class="logo" src="/acts_logo.png" alt="A.C.T.S. logo"><div><div class="bn">A.C.T.S.</div><div class="bs">ALLIANCE OF CHRISTIAN TEAMS IN SAUDI ARABIA</div></div></header>'}<main>${securedBody}</main><script src="/app.js?v=11" defer></script></body></html>`;
 };
 
 const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;

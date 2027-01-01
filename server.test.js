@@ -586,3 +586,13 @@ test('attendance history shows present or absent clearly', async () => {
   assert.match(html, /✕ Absent/);
   assert.equal(html.match(/Checked in /g).length, 1);
 });
+
+test('join problems stay on the create account form', async () => {
+  const group = String((await db.prepare("select id from groups where name='Group 1'").get()).id);
+  const r = await signup({ body: { name: 'Kept Name', email: 'admin1@example.local', password: 'member-pass-1234', group } });
+  assert.equal(r.status, 409);
+  const html = await r.text();
+  assert.match(html, /role="alert">This email cannot be used/);
+  assert.match(html, /action="\/invite"/);
+  assert.match(html, /value="Kept Name"/);
+});
