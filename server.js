@@ -5,6 +5,7 @@ const PDFDocument = require('pdfkit');
 require('./config');
 const { esc, page, bar, tabs, post1, uiIcon } = require('./views');
 const { openDb, seed } = require('./db');
+const net = require('net');
 const { sha, hashPw, checkPw, randomToken, createAuth } = require('./auth');
 const { createStorage } = require('./storage');
 const { createCourseRepository } = require('./repositories/course-repository');
@@ -77,7 +78,12 @@ function createApp(db, { sendMail = mailer.sendMail } = {}) {
   const handleAttendance = createAttendanceRoute();
   const hits = new Map();
   const overLimit = (key, max, windowMs) => { const now = Date.now(); let entry = hits.get(key); if (!entry || entry.until <= now) hits.set(key, entry = { n: 0, until: now + windowMs }); return ++entry.n > max; };
-  const clientIp = req => (process.env.NODE_ENV === 'production' && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress;
+  // X-Forwarded-For can be faked by the visitor. On Render, Cloudflare overwrites
+  // CF-Connecting-IP, so only that header is trusted, and only in production.
+  const clientIp = req => {
+    const edge = String(req.headers['cf-connecting-ip'] || '');
+    return process.env.NODE_ENV === 'production' && net.isIP(edge) ? edge : req.socket.remoteAddress;
+  };
   const tooMany = res => send(res, 429, page('Too many attempts', '<p>Too many attempts. Please try again later.</p>'));
   const log = (uid, a, d) => R('insert into audit(user_id,action,detail) values(?,?,?)', uid ?? null, a, d ?? '');
   const csrfField = token => `<input type="hidden" name="_csrf" value="${esc(token || '')}">`;
@@ -90,7 +96,7 @@ function createApp(db, { sendMail = mailer.sendMail } = {}) {
   const check = async (name, e, pw, g) => {
     const errs = [];
     if (!name || name.length > 100) errs.push('Please enter a full name.');
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) errs.push('Please enter a full email address like name@example.com.');
+    if (e.length > 200 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) errs.push('Please enter a full email address like name@example.com.');
     if (pw.length < 12) errs.push('The password needs 12 or more characters.');
     if (!/^\d+$/.test(g) || !(await Q('select id from groups where id=?', Number(g)))) errs.push('Please choose a group.');
     return errs;

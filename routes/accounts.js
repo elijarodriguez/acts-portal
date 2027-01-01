@@ -1,6 +1,8 @@
 'use strict';
 
 // Returns false when the request is not one of these routes.
+const UNKNOWN_PW = require('../auth').hashPw('no account has this password');
+
 async function handleAccounts(ctx) {
   const { upcoming, latest, when, p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, esc, csrfField, sha, hashPw, checkPw, auth, overLimit, clientIp, tooMany, check, errPage, dup, adminSignup, stamp } = ctx;
   if (p === '/registration-status' && !post) {
@@ -35,7 +37,9 @@ async function handleAccounts(ctx) {
       const attempt = auth.loginFailure(key);
       if (attempt.limited) return signIn(429, 'Too many attempts. Please try again in a few minutes.', e);
       const u = (await Q('select * from users where email=?', e));
-      if (!(u && checkPw(form.password || '', u.pw))) {
+      // Check a password even for unknown emails, so both answers take as long.
+      const matches = checkPw(form.password || '', u ? u.pw : UNKNOWN_PW);
+      if (!(u && matches)) {
         (await log(u && u.id, 'login_failed', e));
         return signIn(401, 'Wrong email or password.', e);
       }
