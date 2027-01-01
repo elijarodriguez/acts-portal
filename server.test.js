@@ -596,3 +596,26 @@ test('join problems stay on the create account form', async () => {
   assert.match(html, /action="\/invite"/);
   assert.match(html, /value="Kept Name"/);
 });
+
+test('a faked forwarding header does not reset the attempt limits', async () => {
+  const before = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    const app = createApp(db);
+    await new Promise(r => app.listen(0, '127.0.0.1', r));
+    let last;
+    for (let i = 0; i < 21; i++) {
+      last = await fetch('http://127.0.0.1:' + app.address().port + '/forgot', { method: 'POST', headers: { 'x-forwarded-for': '203.0.113.' + i }, body: new URLSearchParams({ email: 'x' + i + '@example.local' }) });
+    }
+    assert.equal(last.status, 429);
+    app.close();
+  } finally {
+    if (before === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = before;
+  }
+});
+
+test('an over-long signup email is refused', async () => {
+  const group = String((await db.prepare("select id from groups where name='Group 1'").get()).id);
+  const r = await signup({ body: { name: 'Long', email: 'a'.repeat(250) + '@example.local', password: 'member-pass-1234', group } });
+  assert.equal(r.status, 400);
+});
