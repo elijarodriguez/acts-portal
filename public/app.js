@@ -19,7 +19,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  document.querySelectorAll('.password-field input[type="password"]').forEach(input => {
+  document.querySelectorAll('input[type="password"]').forEach(input => {
+    // Every password box gets the eye button, wrapping the input where the page did not.
+    if (!input.parentElement.classList.contains('password-field')) {
+      const field = document.createElement('span');
+      field.className = 'password-field';
+      input.before(field);
+      field.append(input);
+    }
     const toggle = document.createElement('button');
     toggle.type = 'button';
     toggle.className = 'password-toggle';
@@ -27,14 +34,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const eyeClosed = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18"></path><path d="M10.6 6.2A10.7 10.7 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3.1 3.6M6.2 6.3C3.8 8 2.5 12 2.5 12s3.5 6 9.5 6a10 10 0 0 0 3-.5"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>';
     toggle.innerHTML = eyeOpen;
     toggle.title = 'Show password';
-    toggle.dataset.tooltip = 'Show the password you entered so you can check it before submitting.';
     toggle.setAttribute('aria-label', 'Show password');
     toggle.addEventListener('click', () => {
       const visible = input.type === 'text';
       input.type = visible ? 'password' : 'text';
       toggle.setAttribute('aria-label', visible ? 'Show password' : 'Hide password');
       toggle.title = visible ? 'Show password' : 'Hide password';
-      toggle.dataset.tooltip = visible ? 'Show the password you entered so you can check it before submitting.' : 'Hide your password characters for privacy.';
       toggle.innerHTML = visible ? eyeOpen : eyeClosed;
       toggle.classList.toggle('visible', !visible);
     });

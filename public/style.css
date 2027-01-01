@@ -452,3 +452,7 @@ body:has(.theme-toggle.floating) .auth-card:not(.signin){margin-top:52px}
 /* Numbers line up in columns, and headings wrap evenly. */
 .groups,.overview-stat strong,.ring text,.date-tile,.invite-info,.progress-summary{font-variant-numeric:tabular-nums}
 h1,h2,h3,summary{text-wrap:balance}p{text-wrap:pretty}
+
+/* The eye button sits inside the password box. */
+.password-field{position:relative;display:block;width:100%}.password-field input{display:block;width:100%;padding-right:52px}.password-field input::-ms-reveal{display:none}
+.password-field .password-toggle,.password-field .password-toggle:hover,.password-field .password-toggle:active,[data-theme=light] .password-field .password-toggle,[data-theme=light] .password-field .password-toggle:hover,[data-theme=light] .password-field .password-toggle.visible{position:absolute;top:0;bottom:0;right:3px;margin:auto 0!important;width:46px!important;height:42px;min-height:0;border:0!important;border-radius:10px;background:transparent!important;box-shadow:none!important;transform:none!important}
