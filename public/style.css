@@ -456,3 +456,10 @@ h1,h2,h3,summary{text-wrap:balance}p{text-wrap:pretty}
 /* The eye button sits inside the password box. */
 .password-field{position:relative;display:block;width:100%}.password-field input{display:block;width:100%;padding-right:52px}.password-field input::-ms-reveal{display:none}
 .password-field .password-toggle,.password-field .password-toggle:hover,.password-field .password-toggle:active,[data-theme=light] .password-field .password-toggle,[data-theme=light] .password-field .password-toggle:hover,[data-theme=light] .password-field .password-toggle.visible{position:absolute;top:0;bottom:0;right:3px;margin:auto 0!important;width:46px!important;height:42px;min-height:0;border:0!important;border-radius:10px;background:transparent!important;box-shadow:none!important;transform:none!important}
+
+/* Verse of the day */
+.verse{margin:0;padding:18px 18px 16px;border-radius:16px;background:#12233A;border:1px solid #3A4A63;border-left:4px solid #D3BA68}.verse figcaption{font-size:12px;font-weight:700;color:#D3BA68}.verse blockquote{margin:8px 0;font:italic 18px/1.6 Georgia,serif;color:#F2EEE3}.verse cite{font-size:13px;font-style:normal;color:#B9C2CE}
+[data-theme=light] .verse{background:#F3F0E8;border-color:#C9C1AD;border-left-color:#A8861F}[data-theme=light] .verse figcaption{color:#6E5200}[data-theme=light] .verse blockquote{color:#14213A}[data-theme=light] .verse cite{color:#4A5568}
+/* Light mode contrast: the three places that were still hard to read. */
+[data-theme=light] .news-page-header .eyebrow{color:#6E5200!important}[data-theme=light] .course-available .course-session-number{color:#14213A!important}[data-theme=light] .stat .stat-label{color:#3D4759!important}
+[data-theme=light] .attendance-summary .stat,[data-theme=light] .stat{background:#F3F0E8!important}[data-theme=light] .stat strong{color:#14213A!important}

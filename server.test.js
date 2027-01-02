@@ -626,3 +626,11 @@ test('terms are readable before signing up and name no organization', async () =
   assert.doesNotMatch(await r.text(), /A\.C\.T\.S|ALLIANCE|church/i);
   assert.match(await (await call('/login')).text(), /href="\/terms"/);
 });
+
+test('members see a verse on Home, and signed-out pages do not', async () => {
+  const group = (await db.prepare("select id from groups where name='Group 1'").get()).id;
+  await db.prepare("insert into users(name,email,pw,group_id,role,status) values('Verse Person','verse@example.local',?,?,'member','approved')").run(require('./auth').hashPw('member-pass-1234'), group);
+  const member = await login('verse@example.local', 'member-pass-1234');
+  assert.match(await (await call('/home', { cookie: member.cookie })).text(), /Verse of the day[\s\S]*\(KJV\)/);
+  assert.doesNotMatch(await (await call('/login')).text(), /Verse of the day/);
+});

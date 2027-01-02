@@ -3,6 +3,8 @@
 // Returns false when the request is not one of these routes.
 const UNKNOWN_PW = require('../auth').hashPw('no account has this password');
 
+const { verseOfTheDay } = require('../lib/verses');
+
 async function handleAccounts(ctx) {
   const { upcoming, latest, when, p, post, me, form, u0, req, res, Q, A, R, send, go, deny, log, page, bar, esc, csrfField, sha, hashPw, checkPw, auth, overLimit, clientIp, tooMany, check, errPage, dup, adminSignup, stamp } = ctx;
   if (p === '/registration-status' && !post) {
@@ -82,6 +84,7 @@ async function handleAccounts(ctx) {
       return go(res, '/profile?msg=password');
     }
     if (p === '/home') {
+        const verse = verseOfTheDay();
       if (!me) return go(res, '/login');
       if (me.role !== 'member') return go(res, '/admin');
       const g = (await Q('select name from groups where id=?', me.group_id));
@@ -92,7 +95,7 @@ async function handleAccounts(ctx) {
       const serviceCard = nextService ? `<section class="feature-card home-service-card"><span class="eyebrow">NEXT SERVICE</span><h2>${esc(nextService.title)}</h2>${when(nextService.event_date, nextService.event_time, nextService.place)}</section>` : '<section class="feature-card home-service-card"><span class="eyebrow">NEXT SERVICE</span><p>No service is scheduled yet. Check back after your group admin posts one.</p></section>';
       const announcementCard = announcement ? `<section class="feature-card announcement-alert home-announcement-card"><span class="eyebrow">LATEST UPDATE</span><h2>${esc(announcement.title)}</h2><p class="pre">${esc(announcement.body)}</p><p class="muted">Posted ${esc(stamp(announcement.created_at))}</p><a class="quiet-link" href="/news">Read all updates →</a></section>` : '<section class="feature-card home-announcement-card"><span class="eyebrow">LATEST UPDATES</span><p>No announcements yet.</p></section>';
       const certificateLink = courseFinished === 22 ? '<a class="btn" href="/certificate">Download certificate</a>' : '';
-      return send(res, 200, page('Home', `${bar(me, '/home')}<section class="hero"><svg class="ring" viewBox="0 0 42 42" role="img" aria-label="${courseFinished} of 22 sessions finished"><circle class="ring-bg" cx="21" cy="21" r="18"/><circle class="ring-fill" cx="21" cy="21" r="18" pathLength="22" stroke-dasharray="${courseFinished} 22" transform="rotate(-90 21 21)"/><text x="21" y="22.5">${courseFinished}/22</text></svg><div><p>Welcome back,</p><h1>${esc(me.name.split(' ')[0])}</h1><p>${courseFinished < 22 ? `Next: Session ${courseFinished + 1}` : 'Course completed'}</p></div><a class="btn primary-action" href="/course">${courseFinished < 22 ? 'Continue your course' : 'Review your course'}</a></section><div class="home-grid">${serviceCard}${announcementCard}</div><a class="quiet-link" href="/news">See all group updates →</a>`));
+      return send(res, 200, page('Home', `${bar(me, '/home')}<section class="hero"><svg class="ring" viewBox="0 0 42 42" role="img" aria-label="${courseFinished} of 22 sessions finished"><circle class="ring-bg" cx="21" cy="21" r="18"/><circle class="ring-fill" cx="21" cy="21" r="18" pathLength="22" stroke-dasharray="${courseFinished} 22" transform="rotate(-90 21 21)"/><text x="21" y="22.5">${courseFinished}/22</text></svg><div><p>Welcome back,</p><h1>${esc(me.name.split(' ')[0])}</h1><p>${courseFinished < 22 ? `Next: Session ${courseFinished + 1}` : 'Course completed'}</p></div><a class="btn primary-action" href="/course">${courseFinished < 22 ? 'Continue your course' : 'Review your course'}</a></section><figure class="verse"><figcaption>Verse of the day</figcaption><blockquote>${esc(verse[0])}</blockquote><cite>${esc(verse[1])} (KJV)</cite></figure><div class="home-grid">${serviceCard}${announcementCard}</div><a class="quiet-link" href="/news">See all group updates →</a>`));
     }
   return false;
 }
